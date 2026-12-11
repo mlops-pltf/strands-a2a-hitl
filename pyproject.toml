@@ -1,0 +1,43 @@
+[project]
+name = "strands-a2a-hitl"
+dynamic = ["version"]
+description = "Human-in-the-loop for chains of Strands agents over A2A: any agent, at any depth, can pause and ask the user; the answer comes back to it."
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Saumalya Sarkar", email = "saumalya75@gmail.com" }]
+keywords = ["strands", "agents", "a2a", "mcp", "human-in-the-loop", "hitl", "interrupts", "multi-agent"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+# contract, client and mcp need nothing; the extras add what agent and agentcore import.
+dependencies = []
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.23,<2.4"]
+strands = ["strands-agents[a2a]>=1.68,<2"]
+agentcore = ["boto3>=1.40"]
+dev = ["strands-a2a-hitl[mcp,strands,agentcore]", "pytest>=8", "ruff>=0.6"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/strands_a2a_hitl/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/strands_a2a_hitl"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

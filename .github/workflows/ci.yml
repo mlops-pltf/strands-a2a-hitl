@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest supported Python with the oldest supported Strands, and the newest of both.
+          - python: "3.10"
+            strands: "strands-agents[a2a]==1.68.*"
+          - python: "3.13"
+            strands: "strands-agents[a2a]>=1.68,<2"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        run: uv pip install --system -e ".[dev]" "${{ matrix.strands }}"
+      - name: Lint
+        run: ruff check .
+      - name: Test
+        run: pytest -q
