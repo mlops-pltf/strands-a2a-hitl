@@ -145,6 +145,10 @@ A paused agent waits in its process's memory until the answer comes.
 Python 3.10+, `strands-agents` 1.68 to <2. The `agent` module relies on Strands internals
 (`strands.types._events`, two methods of `StrandsA2AExecutor`); CI tests the oldest and newest supported versions.
 
+## License
+
+[Apache-2.0](LICENSE).
+
 ## Development
 
 ```sh

@@ -3,6 +3,8 @@ name = "strands-a2a-hitl"
 dynamic = ["version"]
 description = "Human-in-the-loop for chains of Strands agents over A2A: any agent, at any depth, can pause and ask the user; the answer comes back to it."
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "Saumalya Sarkar", email = "saumalya75@gmail.com" }]
 keywords = ["strands", "agents", "a2a", "mcp", "human-in-the-loop", "hitl", "interrupts", "multi-agent"]
