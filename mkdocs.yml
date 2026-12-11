@@ -1,0 +1,40 @@
+site_name: strands-a2a-hitl
+site_description: "Human-in-the-loop for chains of Strands agents over A2A: any agent, at any depth, can pause and ask the user."
+repo_url: https://github.com/mlops-pltf/strands-a2a-hitl
+copyright: Copyright &copy; 2026 Saumalya Sarkar. Apache-2.0 licensed. Unofficial; not affiliated with Strands Agents or AWS.
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle: {icon: material/weather-night, name: Dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle: {icon: material/weather-sunny, name: Light mode}
+  features: [content.code.copy, navigation.sections, navigation.footer]
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.highlight
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed: {alternate_style: true}
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - How it works: how-it-works.md
+  - Agents: agents.md
+  - MCP servers: mcp-servers.md
+  - Clients and UIs: clients.md
+  - Deployment: deployment.md
+  - Compatibility: compatibility.md
+
+exclude_docs: |
+  requirements.txt

@@ -45,10 +45,10 @@ pip install "strands-a2a-hitl[agentcore]"    # consulting agents on Amazon Bedro
 **1. Give your MCP server an `ask_user` tool.**
 
 ```python
-from mcp.server.fastmcp import FastMCP          # or mcp.server.MCPServer (mcp 2.x)
+from mcp.server import MCPServer                # mcp 1.x: from mcp.server.fastmcp import FastMCP
 from strands_a2a_hitl.mcp import add_ask_user
 
-server = FastMCP("tools")
+server = MCPServer("tools")
 add_ask_user(server)
 ```
 
@@ -154,4 +154,5 @@ Python 3.10+, `strands-agents` 1.68 to <2. The `agent` module relies on Strands 
 ```sh
 uv venv && uv pip install -e ".[dev]"
 ruff check . && pytest
+uv pip install -e ".[docs]" && mkdocs serve    # docs at http://127.0.0.1:8000
 ```

@@ -8,6 +8,8 @@ versions follow [Semantic Versioning](https://semver.org/) (0.x: minor versions 
 ### Added
 
 - Apache-2.0 license.
+- Docs site (mkdocs-material, `docs/`): getting started, how it works, guides per module, deployment,
+  compatibility; CI builds it with `--strict`.
 - Project scaffold: packaging, CI (Python 3.10 and 3.13; Strands 1.68 and the newest 1.x).
 - `contract`: the input-request wire format (`strands-a2a-hitl.input/v1`): `input_required`, `answered`,
   `declined`, `is_declined`, `input_request`.

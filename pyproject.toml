@@ -23,6 +23,7 @@ mcp = ["mcp>=1.23,<2.4"]
 strands = ["strands-agents[a2a]>=1.68,<2"]
 agentcore = ["boto3>=1.40"]
 dev = ["strands-a2a-hitl[mcp,strands,agentcore]", "pytest>=8", "ruff>=0.6"]
+docs = ["mkdocs==1.6.1", "mkdocs-material==9.7.7"]
 
 [build-system]
 requires = ["hatchling>=1.27"]

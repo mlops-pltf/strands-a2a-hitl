@@ -29,3 +29,16 @@ jobs:
         run: ruff check .
       - name: Test
         run: pytest -q
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          activate-environment: true
+      - name: Install
+        run: uv pip install -r docs/requirements.txt
+      - name: Build
+        run: mkdocs build --strict
