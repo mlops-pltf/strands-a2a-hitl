@@ -8,3 +8,11 @@ versions follow [Semantic Versioning](https://semver.org/) (0.x: minor versions 
 ### Added
 
 - Project scaffold: packaging, CI (Python 3.10 and 3.13; Strands 1.68 and the newest 1.x).
+- `contract`: the input-request wire format (`strands-a2a-hitl.input/v1`): `input_required`, `answered`,
+  `declined`, `is_declined`, `input_request`.
+- `client`: `questions()` and `answer_message()` for UIs and callers.
+- `mcp`: `ask_user` / `add_ask_user`; `PeerConsultant` with signed, expiring resume handles and secret rotation;
+  `HttpTransport`.
+- `agent`: `PausableTool`, `PausableToolProvider`, `PausableMCPClient`, `pausable()`, `PausableA2AExecutor`,
+  `PausableA2AServer`.
+- `agentcore`: `AgentCoreTransport` (one `runtimeSessionId` per consult).
