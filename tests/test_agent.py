@@ -173,3 +173,14 @@ def test_a2a_server_keeps_its_arguments():
     server = PausableA2AServer(agent_factory=lambda _: _agent([]), max_contexts=7)
     executor = server.request_handler.agent_executor
     assert executor._max_contexts == 7 and executor._agent_factory is not None
+
+
+def test_a2a_server_with_own_executor():
+    class MyExecutor(PausableA2AExecutor):
+        pass
+
+    class MyServer(PausableA2AServer):
+        executor_class = MyExecutor
+
+    executor = MyServer(agent_factory=lambda _: _agent([]), max_contexts=7).request_handler.agent_executor
+    assert type(executor) is MyExecutor and executor._max_contexts == 7

@@ -184,13 +184,17 @@ class PausableA2AExecutor(StrandsA2AExecutor):
 
 
 class PausableA2AServer(A2AServer):
-    """A2AServer that serves with PausableA2AExecutor. Same arguments as A2AServer."""
+    """A2AServer that serves with PausableA2AExecutor. Same arguments as A2AServer.
+
+    Set ``executor_class`` in a subclass to serve with your own PausableA2AExecutor subclass."""
+
+    executor_class: type[PausableA2AExecutor] = PausableA2AExecutor
 
     def __init__(self, *args: Any, **kwargs: Any):
         super().__init__(*args, **kwargs)
         stock = self.request_handler.agent_executor
         factory = getattr(stock, "_agent_factory", None)
-        self.request_handler.agent_executor = PausableA2AExecutor(
+        self.request_handler.agent_executor = self.executor_class(
             None if factory else stock.agent,
             agent_factory=factory,
             enable_a2a_compliant_streaming=stock.enable_a2a_compliant_streaming,

@@ -17,5 +17,5 @@ versions follow [Semantic Versioning](https://semver.org/) (0.x: minor versions 
 - `mcp`: `ask_user` / `add_ask_user`; `PeerConsultant` with signed, expiring resume handles and secret rotation;
   `HttpTransport`.
 - `agent`: `PausableTool`, `PausableToolProvider`, `PausableMCPClient`, `pausable()`, `PausableA2AExecutor`,
-  `PausableA2AServer`.
+  `PausableA2AServer` (`executor_class` to serve with a subclass of the executor).
 - `agentcore`: `AgentCoreTransport` (one `runtimeSessionId` per consult).

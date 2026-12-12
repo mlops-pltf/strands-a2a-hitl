@@ -68,6 +68,7 @@ Both load their tools as `PausableTool`s. `pausable()` uses `PausableToolProvide
 ```python
 class PausableA2AServer(A2AServer):
     """Same arguments as A2AServer."""
+    executor_class = PausableA2AExecutor
 ```
 
 An `A2AServer` that serves with `PausableA2AExecutor`. It exists because `A2AServer` creates its executor itself;
@@ -109,7 +110,12 @@ class MyExecutor(PausableA2AExecutor):
 
     async def on_pause(self, result, updater):
         log.info("waiting for the user", extra={"task": updater.task_id})
+
+class MyServer(PausableA2AServer):
+    executor_class = MyExecutor
 ```
+
+Serve with `MyServer(...)` as you would with `PausableA2AServer`, or pass `MyExecutor(...)` to your own A2A app.
 
 ## Tools that ask
 
