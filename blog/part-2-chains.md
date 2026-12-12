@@ -293,3 +293,9 @@ What I'd keep, even if you never use the library:
 - **The answer must reach the process that paused.** Know where your paused agents live.
 
 The code, docs and tests are on GitHub: [strands-a2a-hitl](https://github.com/mlops-pltf/strands-a2a-hitl).
+
+---
+
+## A note on how this was built
+
+I worked through this with Claude. It helped me learn the parts of Strands and A2A I hadn't touched before (how interrupts resume, what the executor does with artifacts), drafted much of the code, and kept asking "what happens if…?". I chose the design, ran it against real agents, and kept only what the tests proved. The traps in this post are the ones we actually hit.
