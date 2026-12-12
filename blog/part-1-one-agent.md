@@ -1,0 +1,231 @@
+# Your MCP Tool Needs to Ask the User Something
+
+## Human-in-the-loop for Strands agents over A2A, part 1: one agent, and the four traps between "pause" and "carry on"
+
+You've built an agent. It books meeting rooms. It's a Strands agent served over A2A, and its tools live on an MCP server.
+
+The user types: *"Book a meeting room."*
+
+The booker has a problem. Which day? How big a room? The user knows. The booker can't ask: its only voice is its final answer.
+
+![The booker needs to ask the user, but has no way to](diagrams/p1-01-setup.png)
+
+So it does what agents do when they can't ask: it guesses. *"Booked a medium room for tomorrow."*
+
+Let's fix that, one step at a time. Each step works. Most of them then break in a way you'll want to have seen coming. At the end, every piece we build has a name in a small library, [strands-a2a-hitl](https://github.com/mlops-pltf/strands-a2a-hitl), so you can use it instead of rebuilding it.
+
+This is part 1: one agent asking its user. [Part 2](PART-2-URL) takes the question through a chain of agents.
+
+## Step 1: One agent, one question
+
+Strands has this built in. A tool can **interrupt** its agent: the agent stops, and when it's resumed with a response, the same call returns the answer.
+
+```python
+from strands import Agent, ToolContext, tool
+
+@tool(context=True)
+def book_room(size: str, tool_context: ToolContext) -> str:
+    date = tool_context.interrupt("date", reason="Which date?")
+    return f"Booked a {size} room for {date}."
+```
+
+Serve the agent over A2A, and the interrupt becomes an A2A task in state `input-required`:
+
+```python
+from strands.multiagent.a2a import A2AServer
+
+A2AServer(agent=Agent(name="booker", tools=[book_room])).serve()
+```
+
+![A Strands interrupt, served over A2A](diagrams/p1-02-interrupt.png)
+
+The task's status message carries the question and the interrupt's id. The client answers with a message on the same task whose only part is an `interruptResponse` (that id and the answer), and the agent carries on.
+
+Notice the second-to-last arrow: on resume, the tool *runs again*, and this time `interrupt("date")` returns the answer. Keep that in mind.
+
+For one agent with local tools, you're done. But our booker's tools aren't local.
+
+## Step 2: The tool lives on an MCP server
+
+Ours sit on an MCP server, where one policy decides which agent may call what. And an MCP server can't stop its caller's event loop. All it can do is return a result.
+
+So let the result *say* it needs input:
+
+```python
+def ask_user(question: str, options: list[str] | None = None, answer=None) -> dict:
+    if answer is None:
+        return {"type": "strands-a2a-hitl.input/v1", "status": "input_required",
+                "question": question, "options": options or []}
+    return {"type": "strands-a2a-hitl.input/v1", "status": "answered", "answer": answer}
+```
+
+Plain JSON, so any MCP server in any language can return it. Call this shape an **input request**; `input_required(question, options)` is a one-line helper that builds it.
+
+Now the agent has to turn that result into a pause. A Strands tool is an object with an async `stream()` method that yields events, the last one being the result. So we write a tool that wraps another tool, and in its `stream()`:
+
+```python
+result = await call(inner, args)                  # run the wrapped tool, keep its result
+if request := input_request(result):              # is the result an input request?
+    answer = tool_context.interrupt("input", reason=request["question"])
+    result = await call(inner, {**args, "answer": answer})
+yield ToolResultEvent(result)
+```
+
+`ToolResultEvent` is the Strands event that carries a tool's result. `input_request()` looks for our JSON in the tool result (MCP tools return it as structured content or as text). Here is the whole round trip:
+
+![The wrapper turns an input request into a pause, and the answer into a second call](diagrams/p1-03-wrapper.png)
+
+Wrap each of the agent's tools this way, and any of them can pause it. The MCP server asks, the agent pauses, the user answers.
+
+In [the library](https://github.com/mlops-pltf/strands-a2a-hitl), this wrapper is **`PausableTool`**, and **`pausable([...])`** wraps a whole list of tools, including an `MCPClient` and every tool it loads. Try it.
+
+## Trap 1: The tool runs again
+
+It works, but the logs are odd. Each tool call that asked was made twice.
+
+Remember step 1: when Strands resumes an interrupted tool, it doesn't jump back into the middle of it. **It runs the tool's `stream()` again from the top.** So our wrapper calls the MCP tool again, gets a fresh input request, and only then reaches `interrupt()`, which now returns the answer.
+
+![Without the fix, the resume repeats the call; with it, the saved result is used](diagrams/p1-04-trap1.png)
+
+For `ask_user` that's a wasted call. For a tool that talks to another agent (part 2), it's a second conversation with that agent, while the first one waits forever for its answer.
+
+The fix is to remember. Before pausing, save the result in the agent's state, keyed by the tool-use id. When `stream()` runs again, start from it:
+
+```python
+paused = agent.state.get("paused") or {}
+if use_id in paused:                              # resuming: the call was already made
+    result = paused.pop(use_id)
+else:
+    result = await call(inner, args)
+# ...and just before pausing: paused[use_id] = result; agent.state.set("paused", paused)
+```
+
+## Trap 2: The second question answers itself
+
+The booker needs two things: the date, then the room size. So the wrapper's `if` becomes a `while`: the tool may ask again after it gets an answer.
+
+The user answers "Friday", the booker asks for the room size, and, without waiting for the user, gets "Friday" again.
+
+Strands derives an interrupt's id from the tool-use id and the interrupt's *name*. Same tool call, same name, same id: Strands thinks the second question was already answered.
+
+![Reusing the interrupt name returns the previous answer](diagrams/p1-05-trap2.png)
+
+Give each round its own name:
+
+```python
+round_ = 0
+while request := input_request(result):
+    answer = tool_context.interrupt(f"input:{round_}", reason=request["question"])
+    result = await call(inner, {**args, "answer": answer})
+    round_ += 1
+```
+
+(The round number is saved in the agent's state with the result, so a resume continues the count.)
+
+## Trap 3: The model answers its own question
+
+Look at `ask_user`'s signature again. `answer` is a parameter, so it's in the tool's schema, and the model can see it.
+
+Sooner or later a model "helps" by calling `ask_user(question="Which date?", answer="tomorrow")`. The user never sees the question.
+
+![The wrapper removes answer, so the user is asked](diagrams/p1-06-trap3.png)
+
+`answer` is a field only the wrapper may set. Remove it from the schema the wrapper shows the model, and from whatever the model sends:
+
+```python
+spec["inputSchema"]["json"]["properties"].pop("answer", None)
+
+args = {k: v for k, v in tool_use["input"].items() if k != "answer"}
+```
+
+Now only the user answers.
+
+## Trap 4: "Let me check the date.Booked a large room for Friday."
+
+The happy path works. But the final answer reads:
+
+> *Let me check the date.Booked a large room for Friday.*
+
+A task that pauses runs in several turns. The text the model wrote *before* it asked went into the task's output, and the next turn added to it.
+
+![Each turn adds to the task's text, unless the artifact is replaced](diagrams/p1-07-trap4.png)
+
+This one is on the serving side. `A2AServer` runs the agent through Strands' `StrandsA2AExecutor`, and the executor writes the model's text into the task's artifact. Subclass it, give that artifact a fixed id, and each turn replaces it, so the finished task holds only the last turn's answer:
+
+```python
+class PausableA2AExecutor(StrandsA2AExecutor):
+    async def _stream_agent(self, agent, prompt, invocation_state, updater, stream_state):
+        if stream_state is not None:
+            stream_state.artifact_id = f"{updater.task_id}-response"
+        await super()._stream_agent(agent, prompt, invocation_state, updater, stream_state)
+```
+
+While we're in there, the same class overrides `_handle_interrupt_result` so a pause reads well: a text part like `booker asks: Which date?`, next to the data part with the interrupts that a client answers.
+
+`A2AServer` creates its executor itself, with no way to pass another one. So **`PausableA2AServer`** is an `A2AServer` that swaps in this one. Same arguments, one changed class name.
+
+## The user's side
+
+The UI talks A2A to the booker. Two helpers do the work: `questions(response)` reads the open questions out of an `input-required` task (interrupt id, text, options, who asked), and `answer_message(q, answer)` builds the reply:
+
+```python
+{"kind": "message", "role": "user", "messageId": "<new uuid>",
+ "contextId": q.context_id, "taskId": q.task_id,
+ "parts": [{"kind": "data", "data": {"interruptResponse": {
+     "interruptId": q.interrupt_id, "response": "Friday"}}}]}
+```
+
+With `send()` posting a JSON-RPC `message/send` to the agent, the whole UI is a loop:
+
+```python
+def user_message(text):
+    return {"kind": "message", "role": "user", "messageId": str(uuid.uuid4()),
+            "parts": [{"kind": "text", "text": text}]}
+
+response = send(user_message("Book a room"))
+while open_questions := questions(response):
+    q = open_questions[0]                         # one at a time; the agent asks the rest again
+    response = send(answer_message(q, input(f"{q.asked_by[0]} asks: {q.text} ")))
+```
+
+A paused task accepts only answers, so give the user a **Skip** button: `answer_message(q, skip=True)` answers `{"declined": true}`, and `ask_user` tells the model to carry on without the information.
+
+## All of it, packaged
+
+Everything above is in [strands-a2a-hitl](https://github.com/mlops-pltf/strands-a2a-hitl), under the names we met on the way:
+
+![Where each piece sits](diagrams/p1-08-library.png)
+
+The MCP server gets `ask_user`, with a description that tells models when to use it:
+
+```python
+from mcp.server import MCPServer
+from strands_a2a_hitl.mcp import add_ask_user
+
+server = MCPServer("tools")
+add_ask_user(server)
+server.run(transport="streamable-http", port=8000)
+```
+
+The agent wraps its tools with `pausable` and is served by `PausableA2AServer`. With `agent_factory`, each A2A conversation gets its own agent, and so its own paused state:
+
+```python
+from strands import Agent
+from strands.tools.mcp import MCPClient
+from strands_a2a_hitl.agent import PausableA2AServer, pausable
+
+def make_agent(context_id):
+    return Agent(name="booker", tools=pausable([MCPClient(url="http://localhost:8000/mcp")]))
+
+PausableA2AServer(agent_factory=make_agent, enable_a2a_compliant_streaming=True).serve()
+```
+
+And the UI uses `questions` and `answer_message` from `strands_a2a_hitl.client`. Install with `pip install "strands-a2a-hitl[strands,mcp]"`. It works with any Strands agent and adds no agent class. Each of the four traps is handled, and has a test.
+
+Any tool can ask the same way, not only `ask_user`: return `input_required(...)`, and act once called again with `answer`. A "confirm before deleting" tool takes a few lines. Just remember trap 1: **a tool that asks is called twice, so no side effects before it has the answer.**
+
+## Next: the user talks to someone else
+
+Here's the catch. In a real system, the user rarely talks to the booker. They talk to a **planner**, which consults the booker, maybe through a supervisor. The booker's question has to climb through agents that know nothing about it, and the answer has to find its way back down to the one task that's waiting.
+
+That's [part 2](PART-2-URL): the question climbs, the answer comes down, and two more traps.

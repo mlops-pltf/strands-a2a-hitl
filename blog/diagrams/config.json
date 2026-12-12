@@ -1,0 +1,23 @@
+{
+ "theme": "default",
+ "themeVariables": {
+  "fontFamily": "Helvetica, Arial, sans-serif",
+  "fontSize": "16px"
+ },
+ "sequence": {
+  "mirrorActors": false,
+  "showSequenceNumbers": false,
+  "messageFontSize": 15,
+  "noteFontSize": 15,
+  "actorFontSize": 16,
+  "wrap": true,
+  "width": 170,
+  "actorMargin": 110,
+  "boxMargin": 10,
+  "noteMargin": 12
+ },
+ "flowchart": {
+  "htmlLabels": true,
+  "curve": "basis"
+ }
+}

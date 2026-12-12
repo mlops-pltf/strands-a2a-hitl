@@ -1,0 +1,14 @@
+sequenceDiagram
+    actor U as User
+    participant L as booker's model
+    participant W as wrapper (in booker)
+    participant M as MCP server
+    L->>W: ask_user("Which date?")
+    W->>M: ask_user("Which date?")
+    M-->>W: {status: input_required, question}
+    W->>W: interrupt → booker pauses
+    W-->>U: task input-required: "Which date?"
+    U->>W: interruptResponse "Friday"
+    W->>M: ask_user("Which date?", answer="Friday")
+    M-->>W: {status: answered, answer: "Friday"}
+    W-->>L: Friday

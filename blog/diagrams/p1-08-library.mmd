@@ -1,0 +1,6 @@
+flowchart LR
+    UI["UI / script<br/><b>questions()</b><br/><b>answer_message()</b>"] -- "A2A" --> S
+    subgraph S["<b>PausableA2AServer</b> (uses PausableA2AExecutor)"]
+        A["Strands Agent"] --> T["<b>pausable</b>([tools])<br/>= PausableTool each"]
+    end
+    T -- "MCP" --> M["MCP server<br/><b>add_ask_user</b>(server)"]

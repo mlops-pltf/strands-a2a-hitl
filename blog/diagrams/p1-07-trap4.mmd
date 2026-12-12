@@ -1,0 +1,16 @@
+sequenceDiagram
+    participant L as booker's model
+    participant E as A2A executor
+    participant K as task artifact
+    L->>E: turn 1: "Let me check the date."
+    E->>K: write text
+    Note over L,K: pause, the user answers, turn 2
+    L->>E: turn 2: "Booked a large room for Friday."
+    rect rgb(255, 228, 228)
+    E->>K: ✗ new chunk, same task
+    Note over K: "Let me check the date.Booked a large room for Friday."
+    end
+    rect rgb(225, 245, 230)
+    E->>K: ✓ fixed artifact id, replaced each turn
+    Note over K: "Booked a large room for Friday."
+    end

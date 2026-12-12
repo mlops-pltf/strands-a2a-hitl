@@ -1,0 +1,15 @@
+sequenceDiagram
+    participant P as planner
+    participant M as ask_agent (MCP)
+    participant B as booker
+    P->>M: ask_agent("booker", "Book a meeting room")
+    M->>B: A2A message/send
+    B-->>M: task input-required: "Which date?"
+    rect rgb(255, 228, 228)
+    Note over P,B: ✗ treated as a failure
+    M-->>P: "booker did not answer"
+    end
+    rect rgb(225, 245, 230)
+    Note over P,B: ✓ treated as an input request
+    M-->>P: input_required("Which date?", resume=handle)
+    end

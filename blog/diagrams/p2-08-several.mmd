@@ -1,0 +1,10 @@
+sequenceDiagram
+    participant P as planner
+    participant M as ask_agent
+    participant B as booker
+    B-->>M: input-required: 2 open questions (date, size)
+    M-->>P: passes on the first: "Which date?"
+    P->>M: answer "Friday"
+    M->>B: interruptResponse for the date
+    B-->>M: input-required: "Which room size?" (asked again)
+    M-->>P: passes it on

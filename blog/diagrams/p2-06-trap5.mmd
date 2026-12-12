@@ -1,0 +1,16 @@
+flowchart TB
+    subgraph bad["✗ sync tool: one event loop, blocked"]
+        direction LR
+        P1["planner"] -- "1. ask_agent" --> M1["MCP server<br/>loop blocked in ask_agent"]
+        M1 -- "2. A2A message" --> B1["booker"]
+        B1 -- "3. ask_user: waits forever" --> M1
+    end
+    subgraph good["✓ async tool, consult in a worker thread"]
+        direction LR
+        P2["planner"] -- "1. ask_agent" --> M2["MCP server<br/>loop free"]
+        M2 -- "2. A2A (worker thread)" --> B2["booker"]
+        B2 -- "3. ask_user: served" --> M2
+    end
+    bad ~~~ good
+    style bad fill:#ffe4e4,stroke:#d33
+    style good fill:#e1f5e6,stroke:#2a7

@@ -1,0 +1,4 @@
+flowchart LR
+    P["planner<br/>pausable tools"] -- "MCP" --> T["ask_agent tool<br/><b>PeerConsultant</b>.consult()"]
+    T -- "<b>HttpTransport</b><br/>or <b>AgentCoreTransport</b>" --> B["booker<br/>PausableA2AServer"]
+    B -- "MCP" --> A["<b>add_ask_user</b>"]

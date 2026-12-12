@@ -1,0 +1,16 @@
+flowchart TB
+    subgraph ac["AgentCore Runtime"]
+        direction TB
+        C1["consult<br/>runtimeSessionId = s-42"] --> VM["microVM s-42<br/>paused booker"]
+        R1["resume<br/>runtimeSessionId = s-42"] --> VM
+    end
+    subgraph lb["Several replicas behind a load balancer"]
+        direction TB
+        C2["consult"] --> A["replica A<br/>paused booker"]
+        R2["resume"] -. "✗ no routing" .-> Bx["replica B<br/>never saw the question"]
+        R2 -- "✓ sticky by contextId" --> A
+    end
+    ac ~~~ lb
+    style Bx fill:#ffe4e4,stroke:#d33
+    style VM fill:#e1f5e6,stroke:#2a7
+    style A fill:#e1f5e6,stroke:#2a7

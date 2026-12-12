@@ -1,0 +1,6 @@
+flowchart TD
+    L["booker's model calls<br/>ask_user(question='Which date?', answer='tomorrow')"] --> W{"wrapper"}
+    W -- "✗ without the fix" --> X["ask_user sees answer='tomorrow'<br/>returns answered: the user is never asked"]
+    W -- "✓ answer removed, and hidden from the schema" --> M["ask_user(question='Which date?')<br/>returns input_required: the user is asked"]
+    style X fill:#ffe4e4,stroke:#d33
+    style M fill:#e1f5e6,stroke:#2a7

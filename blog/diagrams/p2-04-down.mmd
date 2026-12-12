@@ -1,0 +1,16 @@
+sequenceDiagram
+    actor U as User
+    participant P as planner
+    participant M as MCP server
+    participant B as booker
+    U->>P: interruptResponse "Friday"
+    Note over P: wrapper resumes
+    P->>M: ask_agent(resume=handle, answer="Friday")
+    M->>B: interruptResponse "Friday" (same context and task)
+    Note over B: wrapper resumes
+    B->>M: ask_user("Which date?", answer="Friday")
+    M-->>B: answered "Friday"
+    Note over B: booker's model carries on
+    B-->>M: "Booked a large room for Friday."
+    M-->>P: {agent: booker, answer: ...}
+    P-->>U: "booker booked a large room for Friday."

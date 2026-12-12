@@ -1,0 +1,189 @@
+# The Question Climbs, the Answer Comes Down
+
+## Human-in-the-loop for Strands agents over A2A, part 2: chains of agents, where any agent at any depth can ask the user
+
+In [part 1](PART-1-URL), a booker agent learned to ask its user a question. Its tools live on an MCP server; when one returns an **input request** (`{"status": "input_required", "question": ...}`), a wrapper around the tool, **`PausableTool`**, pauses the agent. The agent's A2A task becomes `input-required`, the user answers, and the wrapper calls the tool again with `answer`. On the way we saved results across resumes, named each round's interrupt, hid `answer` from the model, and replaced the task's text each turn.
+
+That works when the user talks to the booker. But in a real system the user talks to a **planner**. The planner consults the booker through an MCP tool, `ask_agent`, which sends the booker an A2A message.
+
+![The booker's question has to reach a user it doesn't talk to](diagrams/p2-01-setup.png)
+
+Now the booker asks "Which date?", and the user is two hops away. Let's get the question up, and the answer back down, without either agent's model getting involved.
+
+## Step 1: What `ask_agent` gets back
+
+Here's a plain `ask_agent`: send the question, return the answer.
+
+```python
+@server.tool()
+def ask_agent(agent: str, question: str) -> dict:
+    reply = send_message(agent, question)         # A2A message/send; returns the task
+    return {"agent": agent, "answer": text_in(reply)}
+```
+
+(`send_message` posts a JSON-RPC `message/send` to the agent's A2A endpoint: text or data parts, optionally on an existing context and task. `text_in` joins the text of the task's artifacts.)
+
+When the booker pauses, the task it returns isn't `completed`. It's `input-required`, with the booker's question in its status message. A plain `ask_agent` either reports an empty answer or fails: "booker did not answer".
+
+![A paused peer looks like a failure, until it's read as an input request](diagrams/p2-02-failure.png)
+
+Here's the trick: **a paused peer is just another input request.** `ask_agent` returns the booker's question as its own, with a **resume handle**: everything needed to answer that one waiting task later.
+
+```python
+if reply["status"]["state"] == "input-required":
+    waiting = reply["status"]["message"]          # the booker's question and interrupt id
+    return input_required(question_in(waiting), resume={"context_id": reply["contextId"],
+                          "task_id": reply["id"], "interrupt_id": interrupt_id_in(waiting)})
+```
+
+(`question_in` and `interrupt_id_in` pick those fields out of the status message's data part, the same one part 1's client helper `questions()` reads.)
+
+## Step 2: The question climbs
+
+Look at what the planner's wrapper receives: a tool result that is an input request. It doesn't know the question came from another agent. It does exactly what it did in part 1: pauses the planner, whose own task becomes `input-required`.
+
+![Each wrapper pauses its own agent with the same question](diagrams/p2-03-up.png)
+
+The question has climbed a hop. No model was involved: the booker's model called `ask_user` and is waiting; the planner's model called `ask_agent` and is waiting. Neither sees what happens next.
+
+## Step 3: The answer comes down
+
+The user answers the planner. The planner's wrapper calls `ask_agent` again, now with `answer`, and also with the request's `resume`. That's one change to part 1's wrapper: pass `resume` back when the request has one.
+
+```python
+extra = {"answer": answer}
+if "resume" in request:
+    extra["resume"] = request["resume"]           # hidden from the model, like answer
+result = await call(inner, {**args, **extra})
+```
+
+And `ask_agent`, given `resume` and `answer`, sends the answer to the waiting task instead of starting a new conversation:
+
+```python
+if resume is not None:
+    part = {"kind": "data", "data": {"interruptResponse": {
+        "interruptId": resume["interrupt_id"], "response": answer}}}
+    reply = send_message(agent, parts=[part], context_id=resume["context_id"], task_id=resume["task_id"])
+```
+
+The booker's wrapper gets its interrupt answered, calls `ask_user` with the answer, and the booker's model reads "Friday" as if it had asked the user directly.
+
+![The answer retraces the question's path to the one waiting task](diagrams/p2-04-down.png)
+
+When the booker finishes, its task completes, and `ask_agent` returns `{"agent": "booker", "answer": ...}`. The planner's model sees that, and only that, as the result of its one `ask_agent` call.
+
+If the booker asks a second question (the room size), the same thing happens again: `ask_agent` returns another input request, and the planner's wrapper starts its next round, `input:1`.
+
+## Step 4: Any depth, and who's asking
+
+Nothing above is specific to two agents. Put a supervisor above the planner, and the planner's task in `input-required` is, to the supervisor's `ask_agent`, just another paused peer. Every hop does the same thing, so it works at any depth.
+
+The user should know who's asking, though. So each wrapper adds its agent's name to the question's path as it passes, in a field called `asked_by`:
+
+```python
+reason = {
+    "question": request["question"],
+    "options": request.get("options") or [],
+    "asked_by": [*(request.get("asked_by") or []), agent.name],
+}
+```
+
+![asked_by grows by one name at every hop](diagrams/p2-05-path.png)
+
+The asking agent is always first. The last one is the agent talking to the user, so the question text leaves it out: `booker asks: Which date?` with one hop, `booker (via planner) asks: Which date?` with two.
+
+That's the mechanism. Now the two traps that only show up in a chain.
+
+## Trap 5: The MCP server freezes
+
+First real run: the planner calls `ask_agent`, and everything stops. No error. No timeout for five minutes.
+
+The booker was trying to call `ask_user`, **on the same MCP server**. That server was busy: `ask_agent` was a plain `def`, and a sync tool runs on the server's event loop, so the whole server sat blocked waiting for the booker's reply. The booker waited for the server. The server waited for the booker.
+
+![A sync tool blocks the loop the booker needs; a worker thread frees it](diagrams/p2-06-trap5.png)
+
+Make the tool async, and wait in a worker thread, so the server keeps serving:
+
+```python
+@server.tool()
+async def ask_agent(agent: str, question: str, resume=None, answer=None) -> dict:
+    """Ask another agent. resume, answer: leave empty."""
+    return await asyncio.to_thread(consult, agent, question, resume, answer)
+```
+
+Here `consult` is steps 1 and 3 together: a new conversation without `resume`, the answer to a waiting task with it. "Leave empty" in the docstring is for agents without the wrapper; with it, the model never sees those fields.
+
+## Trap 6: Who wrote this resume?
+
+The resume handle decides *which task the answer goes to*. And anything that can call `ask_agent` can hand it one: an agent without the wrapper, a model that guesses the field, another user's conversation with a task id it shouldn't have.
+
+![An unsigned handle sends answers anywhere; a signed one is checked first](diagrams/p2-07-trap6.png)
+
+So `ask_agent` signs the handles it issues, and gives them an expiry:
+
+```python
+handle["exp"] = int(time.time()) + 3600
+body = json.dumps(handle, sort_keys=True).encode()
+handle["sig"] = hmac.new(secret, body, hashlib.sha256).hexdigest()
+```
+
+On resume, it recomputes the signature and checks it, checks the expiry, and checks the handle is for the agent being called, before anything is sent. Accept a list of secrets (the first signs, all verify), and you can rotate without breaking questions that are still open.
+
+## The edges
+
+**Several open questions.** A peer can have more than one question open at once, for example when its model called two tools in parallel and both asked. `ask_agent` passes on the first. Strands asks the others again after that answer, so they reach the user one by one.
+
+![Of several open questions, one is passed on at a time](diagrams/p2-08-several.png)
+
+**Questions that expire.** The handle's expiry is one clock. The peer's process is another: if the booker's session ended while the user was away, the answer has nowhere to go. Either way, `ask_agent` raises an error whose message a model can relay, for example *"The question from booker expired; ask the user to start again."* The planner's model sees it as a failed tool call, and tells the user.
+
+**Context that should follow the question.** Some things belong to the whole conversation, like a hop counter to stop agents consulting each other forever. Put them in the A2A message's metadata, and keep them in the handle, so a resume sends the same metadata without the caller remembering it.
+
+## Where does the paused agent live?
+
+In memory. A paused Strands agent is a Python object waiting in a process. **The answer has to reach that process.**
+
+![The answer must reach the process holding the paused agent](diagrams/p2-09-sticky.png)
+
+- On **Amazon Bedrock AgentCore Runtime**, each session runs in its own microVM, and calls with the same `runtimeSessionId` reach it. So `ask_agent` picks a session id for each new conversation, keeps it in the handle, and sends every resume with it.
+- On **ECS or Kubernetes** with several replicas of an agent, route by A2A `contextId` (sticky sessions), or store agent state outside the process (a Strands session manager and a persistent A2A task store).
+- The **MCP server** keeps nothing between a consult and its resume: the signed handle carries it all. Run as many replicas as you like, with the same secret.
+
+## All of it, packaged
+
+Steps 1 to 3, both traps and the edges are **`PeerConsultant`** in [strands-a2a-hitl](https://github.com/mlops-pltf/strands-a2a-hitl). Its `consult(agent, question, resume=..., answer=...)` is the body of your `ask_agent`. How it reaches agents is a **transport**: `HttpTransport` for plain A2A over HTTP, `AgentCoreTransport` for AgentCore Runtime.
+
+![PeerConsultant inside ask_agent, with a transport to the peers](diagrams/p2-10-library.png)
+
+The MCP server from part 1 gets one more tool:
+
+```python
+from strands_a2a_hitl.mcp import HttpTransport, PeerConsultant
+
+consultant = PeerConsultant(HttpTransport({"booker": "http://booker:9000/"}))  # secret: STRANDS_A2A_HITL_SECRET
+
+@server.tool()
+async def ask_agent(agent: str, question: str, resume: dict | None = None, answer=None) -> dict:
+    """Ask another agent. resume, answer: leave empty."""
+    return await consultant.consult(agent, question, resume=resume, answer=answer)
+```
+
+On AgentCore, swap the transport, mapping each agent's name to its runtime ARN:
+
+```python
+from strands_a2a_hitl.agentcore import AgentCoreTransport
+
+consultant = PeerConsultant(AgentCoreTransport({"booker": BOOKER_RUNTIME_ARN}))
+```
+
+The planner itself needs nothing new: it's an agent like the booker, with `pausable` tools, served by `PausableA2AServer`, as in part 1. The `PausableTool` you already have passes `resume` back and adds to `asked_by`.
+
+What I'd keep, even if you never use the library:
+
+- **A paused peer is an input request.** Not a failure, and not something a model should handle.
+- **No model sees the pause.** The question climbs and the answer comes down in plain code, so it works at any depth.
+- **Never block the server that the peer will call back.** Consult in a worker thread.
+- **Sign what travels.** A resume handle decides where an answer goes.
+- **The answer must reach the process that paused.** Know where your paused agents live.
+
+The code, docs and tests are on GitHub: [strands-a2a-hitl](https://github.com/mlops-pltf/strands-a2a-hitl).

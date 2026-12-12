@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant X as any caller of ask_agent
+    participant M as ask_agent (PeerConsultant)
+    participant B as booker
+    rect rgb(255, 228, 228)
+    Note over X,B: ✗ unsigned: any handle is trusted
+    X->>M: resume={task: someone else's}, answer="yes"
+    M->>B: answer delivered to the wrong task
+    end
+    rect rgb(225, 245, 230)
+    Note over X,B: ✓ signed, expiring, bound to the peer
+    X->>M: resume={..., sig: "forged"}, answer="yes"
+    M-->>X: ResumeRejected, nothing sent
+    end

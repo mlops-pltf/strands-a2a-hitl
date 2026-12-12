@@ -1,0 +1,4 @@
+flowchart RL
+    B["booker<br/>asked_by: [booker]"] --> P["planner<br/>asked_by: [booker, planner]"]
+    P --> S["supervisor<br/>asked_by: [booker, planner, supervisor]"]
+    S --> U(["👤 'booker (via planner) asks: Which date?'"])

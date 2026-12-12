@@ -1,0 +1,7 @@
+flowchart LR
+    U(["👤 User"]) -- "A2A" --> P["planner"]
+    P -- "MCP: ask_agent" --> M["MCP server<br/>ask_agent · ask_user"]
+    M -- "A2A" --> B["booker"]
+    B -- "MCP: ask_user" --> M
+    B -. "❓ Which date?" .-> U
+    linkStyle 4 stroke:#d33,stroke-width:2px,color:#d33

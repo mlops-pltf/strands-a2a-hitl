@@ -1,0 +1,12 @@
+sequenceDiagram
+    actor U as User
+    participant P as planner
+    participant M as MCP server
+    participant B as booker
+    B->>M: ask_user("Which date?")
+    M-->>B: input_required
+    Note over B: wrapper pauses booker
+    B-->>M: task input-required (reply to ask_agent)
+    M-->>P: input_required + signed resume handle
+    Note over P: wrapper pauses planner
+    P-->>U: task input-required: "booker asks: Which date?"

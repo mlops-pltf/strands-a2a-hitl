@@ -1,0 +1,16 @@
+sequenceDiagram
+    participant W as wrapper
+    participant I as Strands interrupts
+    W->>I: interrupt(name) → "Which date?"
+    I-->>W: "Friday" (from the user)
+    W->>W: tool asks again: "Which room size?"
+    rect rgb(255, 228, 228)
+    Note over W,I: ✗ same name "input" → same id (toolUseId + name)
+    W->>I: interrupt("input")
+    I-->>W: "Friday", already answered: the user is never asked
+    end
+    rect rgb(225, 245, 230)
+    Note over W,I: ✓ one name per round: "input:0", "input:1"
+    W->>I: interrupt("input:1")
+    I-->>W: new interrupt: the user is asked
+    end

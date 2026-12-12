@@ -1,0 +1,12 @@
+sequenceDiagram
+    actor U as User
+    participant A as booker
+    participant T as book_room (local tool)
+    U->>A: Book a room
+    A->>T: book_room(size="large")
+    T->>T: interrupt("date")
+    A-->>U: task input-required: "Which date?"
+    U->>A: interruptResponse "Friday"
+    A->>T: runs again, interrupt("date") returns "Friday"
+    T-->>A: Booked a large room for Friday.
+    A-->>U: Booked a large room for Friday.

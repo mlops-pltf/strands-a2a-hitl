@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant W as wrapper
+    participant S as agent.state
+    participant M as MCP tool
+    Note over W,M: The user answers, and Strands runs the wrapper again from the top
+    rect rgb(255, 228, 228)
+    Note over W,M: ✗ Without the fix
+    W->>M: 2nd call, same arguments
+    M-->>W: input_required, again
+    Note over W,M: a consult here would start a second conversation with the peer
+    end
+    rect rgb(225, 245, 230)
+    Note over W,M: ✓ With the fix
+    W->>S: saved result for this toolUseId?
+    S-->>W: yes: the input request from the 1st call
+    W->>M: call with answer="Friday" (the only new call)
+    end
