@@ -81,7 +81,7 @@ async def ask_agent(agent: str, question: str, resume=None, answer=None) -> dict
 
 ## Step 3: The answer comes down
 
-The user answers the planner. The planner's wrapper calls `ask_agent` again, now with `answer`, and also with the request's `resume`. That's one change to part 1's wrapper: pass `resume` back when the request has one.
+The user answers the planner. The planner's wrapper calls `ask_agent` again, now with `answer`, and also with the request's `resume`. That's one change to part 1's wrapper: pass `resume` back when the request has one. In its `while` loop, the line that calls `inner` again becomes:
 
 ```python
 extra = {"answer": answer}
@@ -89,6 +89,8 @@ if "resume" in request:
     extra["resume"] = request["resume"]           # hidden from the model, like answer
 result = await call(inner, {**args, **extra})
 ```
+
+Hide `resume` from the model exactly like `answer` (part 1, trap 3): pop it from the spec, and drop it from `args`.
 
 And `consult`, given `resume` and `answer`, sends the answer to the waiting task instead of starting a new conversation. Its first line becomes:
 
@@ -133,7 +135,7 @@ On resume, it recomputes the signature and checks it, checks the expiry, and che
 
 Nothing above is specific to two agents. Put a supervisor above the planner, and the planner's task in `input-required` is, to the supervisor's `ask_agent`, just another paused peer. Every hop does the same thing, so it works at any depth.
 
-The user should know who's asking, though. Part 1's interrupt `reason` already carries `asked_by`, with the asking agent's name. Each wrapper the question passes adds its own agent's name to it:
+The user should know who's asking, though. So the interrupt's `reason` becomes a dict, as in the library (part 1, step 3): the question, its options, and `asked_by`. Each wrapper the question passes adds its own agent's name to `asked_by`:
 
 ```python
 reason = {
@@ -142,6 +144,8 @@ reason = {
     "asked_by": [*(request.get("asked_by") or []), agent.name],
 }
 ```
+
+In the wrapper's loop, build this just before `interrupt()`, and pass `reason=reason` instead of `reason=request["question"]`. `agent` is the running agent, from `invocation_state`.
 
 ![asked_by grows by one name at every hop](diagrams/p2-05-path.png)
 

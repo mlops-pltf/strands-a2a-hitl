@@ -80,25 +80,25 @@ class PausableTool(AgentTool):
         inner, args = self.inner, tool_use["input"]
         agent = invocation_state["agent"]
         tool_context = ToolContext(tool_use=tool_use, agent=agent, invocation_state=invocation_state)
+
+        async def call(tool, args):               # run a tool, keep its result
+            result = None
+            async for event in tool.stream({**tool_use, "input": args}, invocation_state):
+                if isinstance(event, ToolResultEvent):
+                    result = event["tool_result"]
+            return result
+
         ...                                       # the pause, below
 ```
 
-(It also passes `inner`'s name and spec through, so the model sees the same tool.) Strands calls `stream()` with `tool_use`, the model's call, and `invocation_state`, which holds the running agent. A `@tool` function gets its `tool_context` from Strands; a wrapper builds its own.
+What each piece is:
 
-A small helper, `call`, runs `inner` with some input and keeps its result:
+- Strands calls `stream()` with `tool_use`, the model's call, and `invocation_state`, which holds the running agent.
+- A `@tool` function gets its `tool_context` from Strands; a wrapper builds its own.
+- `call` lives inside `stream()`, so it can use `tool_use` and `invocation_state`. It sends `inner` the model's call with the input swapped for `args`, so a second call can add `answer`. `inner.stream()` yields several events, and `call` keeps only the `ToolResultEvent`, the one that carries the tool's result.
+- The class also passes `inner`'s name and spec through, so the model sees the same tool. The full class is at the end of this step.
 
-```python
-async def call(tool, args):
-    result = None
-    async for event in tool.stream({**tool_use, "input": args}, invocation_state):
-        if isinstance(event, ToolResultEvent):
-            result = event["tool_result"]
-    return result
-```
-
-`inner.stream()` yields several events; `call` keeps only the `ToolResultEvent`, the one that carries the tool's result. It sends `inner` the model's call (`tool_use`) with the input swapped for `args`, so a second call can add `answer`.
-
-Now the pause itself. This is the code that goes where the `...` is in `stream()`:
+Now the pause itself. This code replaces the `...`:
 
 ```python
 result = await call(inner, args)                  # run the wrapped tool, keep its result
@@ -132,16 +132,25 @@ Remember step 1: when Strands resumes an interrupted tool, it doesn't jump back 
 
 For `ask_user` that's a wasted call. For a tool that talks to another agent (part 2), it's a second conversation with that agent, while the first one waits forever for its answer.
 
-**The fix:** remember. Before pausing, save the result in the agent's state, keyed by the tool-use id. When `stream()` runs again, start from it:
+**The fix:** remember. Before pausing, save the result in the agent's state, keyed by the tool-use id. When `stream()` runs again, start from it. This replaces the pause code's first line, `result = await call(inner, args)`:
 
 ```python
+use_id = tool_use["toolUseId"]
 paused = agent.state.get("paused") or {}
 if use_id in paused:                              # resuming: the call was already made
-    result = paused.pop(use_id)
+    result = paused[use_id]
 else:
     result = await call(inner, args)
-# ...and in the except, before yielding: paused[use_id] = result; agent.state.set("paused", paused)
 ```
+
+And in the `except`, before the `yield`, save it:
+
+```python
+paused[use_id] = result
+agent.state.set("paused", paused)
+```
+
+Once the tool has its final result, drop the entry: `paused.pop(use_id, None)`, and set the state again.
 
 ### ⚠️ Trap 2: The second question answers itself
 
@@ -153,17 +162,19 @@ Strands derives an interrupt's id from the tool-use id and the interrupt's *name
 
 ![Reusing the interrupt name returns the previous answer](diagrams/p1-05-trap2.png)
 
-**The fix:** give each round its own name (the `try`/`except` around `interrupt()` stays):
+**The fix:** give each round its own name. The `if` from step 2, now a `while`:
 
 ```python
-round_ = 0
 while request := input_request(result):
-    answer = tool_context.interrupt(f"input:{round_}", reason=request["question"])
+    try:
+        answer = tool_context.interrupt(f"input:{round_}", reason=request["question"])
+    except InterruptException as e:
+        ...                                       # save result and round_, then pause, as before
     result = await call(inner, {**args, "answer": answer})
     round_ += 1
 ```
 
-(The round number is saved in the agent's state with the result, so a resume continues the count.)
+`round_` starts at 0 on the first run. Save it in the agent's state next to the result, so a resume continues the count instead of starting at `input:0` again.
 
 ### ⚠️ Trap 3: The model answers its own question
 
@@ -181,7 +192,67 @@ spec["inputSchema"]["json"]["properties"].pop("answer", None)
 args = {k: v for k, v in tool_use["input"].items() if k != "answer"}
 ```
 
-Now only the user answers.
+The first line goes in `__init__`, on a copy of `inner.tool_spec` that the wrapper's `tool_spec` returns. The second replaces `args = tool_use["input"]` in `stream()`. Now only the user answers.
+
+**The wrapper, put together.** With all three fixes, here is the whole class. It runs as is with Strands 1.x:
+
+```python
+import copy
+
+from strands.interrupt import InterruptException
+from strands.types._events import ToolInterruptEvent, ToolResultEvent
+from strands.types.tools import AgentTool, ToolContext
+from strands_a2a_hitl.contract import input_request
+
+
+class PausableTool(AgentTool):
+    def __init__(self, inner):
+        super().__init__()
+        self.inner = inner
+        self._spec = copy.deepcopy(inner.tool_spec)
+        self._spec["inputSchema"]["json"]["properties"].pop("answer", None)   # trap 3
+
+    tool_name = property(lambda self: self.inner.tool_name)
+    tool_spec = property(lambda self: self._spec)
+    tool_type = property(lambda self: self.inner.tool_type)
+
+    async def stream(self, tool_use, invocation_state, **kwargs):
+        inner = self.inner
+        agent = invocation_state["agent"]
+        tool_context = ToolContext(tool_use=tool_use, agent=agent, invocation_state=invocation_state)
+        use_id = tool_use["toolUseId"]
+        args = {k: v for k, v in tool_use["input"].items() if k != "answer"}  # trap 3
+
+        async def call(tool, args):
+            result = None
+            async for event in tool.stream({**tool_use, "input": args}, invocation_state):
+                if isinstance(event, ToolResultEvent):
+                    result = event["tool_result"]
+            return result
+
+        paused = agent.state.get("paused") or {}
+        if use_id in paused:                                                   # trap 1
+            round_, result = paused[use_id]["round"], paused[use_id]["result"]
+        else:
+            round_, result = 0, await call(inner, args)
+
+        while request := input_request(result):
+            try:
+                answer = tool_context.interrupt(f"input:{round_}", reason=request["question"])  # trap 2
+            except InterruptException as e:
+                paused[use_id] = {"round": round_, "result": result}
+                agent.state.set("paused", paused)
+                yield ToolInterruptEvent(tool_use, [e.interrupt])
+                return
+            result = await call(inner, {**args, "answer": answer})
+            round_ += 1
+
+        paused.pop(use_id, None)
+        agent.state.set("paused", paused)
+        yield ToolResultEvent(result)
+```
+
+`ToolInterruptEvent` and `ToolResultEvent` come from `strands.types._events`, which isn't public Strands API, so pin Strands: `strands-agents>=1.68,<2`, the range the library is tested on. `input_request` can be your own or the library's.
 
 ---
 
