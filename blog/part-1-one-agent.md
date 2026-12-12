@@ -51,7 +51,7 @@ For one agent with local tools, you're done. But our booker's tools aren't local
 
 ## Step 2: The tool lives on an MCP server
 
-Ours sit on an MCP server, where one policy decides which agent may call what. And an MCP server can't stop its caller's event loop. All it can do is return a result.
+Ours sit on an MCP server, where one policy decides which agent may call what. And an MCP server can't pause the agent that called it. All it can do is return a result.
 
 So let the result *say* it needs input:
 
