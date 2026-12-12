@@ -68,17 +68,53 @@ def ask_user(question: str, options: list[str] | None = None, answer=None) -> di
 
 Plain JSON, so any MCP server in any language can return it. Call this shape an **input request**, and `input_required()` the helper that builds one. In [the library](https://github.com/mlops-pltf/strands-a2a-hitl) it's `strands_a2a_hitl.contract.input_required`.
 
-Now the agent has to turn that result into a pause. A Strands tool is an object with an async `stream()` method that yields events, the last one being the result. So we write a tool that wraps another tool, and in its `stream()`:
+Now the agent has to turn that result into a pause. A Strands tool is an object with an async `stream()` method that yields events, the last one being the result. So we write a tool that wraps another tool:
+
+```python
+class PausableTool(AgentTool):
+    def __init__(self, inner):
+        super().__init__()
+        self.inner = inner                        # the wrapped tool, e.g. one MCP tool
+
+    async def stream(self, tool_use, invocation_state, **kwargs):
+        inner, args = self.inner, tool_use["input"]
+        agent = invocation_state["agent"]
+        tool_context = ToolContext(tool_use=tool_use, agent=agent, invocation_state=invocation_state)
+        ...                                       # the pause, below
+```
+
+(It also passes `inner`'s name and spec through, so the model sees the same tool.) Strands calls `stream()` with `tool_use`, the model's call, and `invocation_state`, which holds the running agent. A `@tool` function gets its `tool_context` from Strands; a wrapper builds its own.
+
+A small helper, `call`, runs `inner` with some input and keeps its result:
+
+```python
+async def call(tool, args):
+    result = None
+    async for event in tool.stream({**tool_use, "input": args}, invocation_state):
+        if isinstance(event, ToolResultEvent):
+            result = event["tool_result"]
+    return result
+```
+
+`inner.stream()` yields several events; `call` keeps only the `ToolResultEvent`, the one that carries the tool's result. It sends `inner` the model's call (`tool_use`) with the input swapped for `args`, so a second call can add `answer`.
+
+Now the pause itself. This is the code that goes where the `...` is in `stream()`:
 
 ```python
 result = await call(inner, args)                  # run the wrapped tool, keep its result
 if request := input_request(result):              # is the result an input request?
-    answer = tool_context.interrupt("input", reason=request["question"])
+    try:
+        answer = tool_context.interrupt("input", reason=request["question"])
+    except InterruptException as e:               # no answer yet: pause the agent
+        yield ToolInterruptEvent(tool_use, [e.interrupt])
+        return
     result = await call(inner, {**args, "answer": answer})
 yield ToolResultEvent(result)
 ```
 
-`ToolResultEvent` is the Strands event that carries a tool's result. `input_request()` looks for our JSON in the tool result (MCP tools return it as structured content or as text); the library has it next to `input_required`, in `strands_a2a_hitl.contract`. Here is the whole round trip:
+With no answer yet, `interrupt()` raises `InterruptException`. A `@tool` function leaves that to Strands; a wrapper catches it and yields `ToolInterruptEvent`, the event that stops the agent. Once the user answers, `interrupt()` returns the answer instead.
+
+`input_request()` looks for our JSON in the tool result (MCP tools return it as structured content or as text); the library has it next to `input_required`, in `strands_a2a_hitl.contract`. Here is the whole round trip:
 
 ![The wrapper turns an input request into a pause, and the answer into a second call](diagrams/p1-03-wrapper.png)
 
@@ -104,7 +140,7 @@ if use_id in paused:                              # resuming: the call was alrea
     result = paused.pop(use_id)
 else:
     result = await call(inner, args)
-# ...and just before pausing: paused[use_id] = result; agent.state.set("paused", paused)
+# ...and in the except, before yielding: paused[use_id] = result; agent.state.set("paused", paused)
 ```
 
 ### ⚠️ Trap 2: The second question answers itself
@@ -117,7 +153,7 @@ Strands derives an interrupt's id from the tool-use id and the interrupt's *name
 
 ![Reusing the interrupt name returns the previous answer](diagrams/p1-05-trap2.png)
 
-**The fix:** give each round its own name:
+**The fix:** give each round its own name (the `try`/`except` around `interrupt()` stays):
 
 ```python
 round_ = 0
@@ -137,7 +173,7 @@ Sooner or later a model "helps" by calling `ask_user(question="Which date?", ans
 
 ![The wrapper removes answer, so the user is asked](diagrams/p1-06-trap3.png)
 
-**The fix:** `answer` is a field only the wrapper may set. Remove it from the schema the wrapper shows the model (`spec`, the wrapped tool's spec), and from whatever the model sends (`tool_use`, the model's call):
+**The fix:** `answer` is a field only the wrapper may set. Remove it from the schema the wrapper shows the model (`spec`, the wrapped tool's spec), and from whatever the model sends (`tool_use`):
 
 ```python
 spec["inputSchema"]["json"]["properties"].pop("answer", None)
