@@ -257,7 +257,7 @@ In memory. A paused Strands agent is a Python object waiting in a process. **The
 
 ## All of it, packaged
 
-Steps 1 to 3, both traps and the edges are **`PeerConsultant`** in [strands-a2a-hitl](https://github.com/mlops-pltf/strands-a2a-hitl). Its `consult(agent, question, resume=..., answer=...)` is the body of your `ask_agent`. How it reaches agents is a **transport**: `HttpTransport` for plain A2A over HTTP, `AgentCoreTransport` for AgentCore Runtime.
+Steps 1 to 4, both traps and the edges are **`PeerConsultant`** in [strands-a2a-hitl](https://github.com/mlops-pltf/strands-a2a-hitl). Its `consult(agent, question, resume=..., answer=...)` is the body of your `ask_agent`. How it reaches agents is a **transport**: `HttpTransport` for plain A2A over HTTP, `AgentCoreTransport` for AgentCore Runtime.
 
 ![PeerConsultant inside ask_agent, with a transport to the peers](diagrams/p2-10-library.png)
 
