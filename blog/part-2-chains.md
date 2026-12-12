@@ -58,16 +58,24 @@ The booker was trying to call `ask_user`, **on the same MCP server**. That serve
 
 ![A sync tool blocks the loop the booker needs; a worker thread frees it](diagrams/p2-06-trap1.png)
 
-**The fix:** make the tool async, and wait in a worker thread, so the server keeps serving:
+**The fix:** make the tool async, and wait in a worker thread, so the server keeps serving. Step 1's code moves into a plain function, `consult`, and the tool runs it in the thread:
 
 ```python
+def consult(agent, question, resume=None, answer=None):
+    reply = send_message(agent, question)         # waits for the peer's reply
+    if reply["status"]["state"] == "input-required":
+        waiting = reply["status"]["message"]
+        return input_required(question_in(waiting), resume={"context_id": reply["contextId"],
+                              "task_id": reply["id"], "interrupt_id": interrupt_id_in(waiting)})
+    return {"agent": agent, "answer": text_in(reply)}
+
 @server.tool()
 async def ask_agent(agent: str, question: str, resume=None, answer=None) -> dict:
     """Ask another agent. resume, answer: leave empty."""
     return await asyncio.to_thread(consult, agent, question, resume, answer)
 ```
 
-Here `consult` is the step 1 code; in step 3 it learns to deliver answers too. "Leave empty" in the docstring is for agents without the wrapper; with it, the model never sees those fields.
+`resume` and `answer` aren't used yet; Step 3 below uses them to deliver answers. "Leave empty" in the docstring is for agents without the wrapper; with it, the model never sees those fields.
 
 ---
 
@@ -82,14 +90,18 @@ if "resume" in request:
 result = await call(inner, {**args, **extra})
 ```
 
-And `ask_agent`, given `resume` and `answer`, sends the answer to the waiting task instead of starting a new conversation:
+And `consult`, given `resume` and `answer`, sends the answer to the waiting task instead of starting a new conversation. Its first line becomes:
 
 ```python
 if resume is not None:
     part = {"kind": "data", "data": {"interruptResponse": {
         "interruptId": resume["interrupt_id"], "response": answer}}}
     reply = send_message(agent, parts=[part], context_id=resume["context_id"], task_id=resume["task_id"])
+else:
+    reply = send_message(agent, question)
 ```
+
+The rest of `consult` is unchanged: whatever the peer replies, another question or its final answer, is handled the same way.
 
 The booker's wrapper gets its interrupt answered, calls `ask_user` with the answer, and the booker's model reads "Friday" as if it had asked the user directly.
 
