@@ -43,7 +43,7 @@ A2AServer(agent=Agent(name="booker", tools=[book_room])).serve()
 
 The task's status message carries the question and the interrupt's id. The client answers with a message on the same task whose only part is an `interruptResponse` (that id and the answer), and the agent carries on.
 
-Notice the second-to-last arrow: on resume, the tool *runs again*, and this time `interrupt("date")` returns the answer. Keep that in mind.
+Notice the "runs again" arrow: on resume, the tool *runs again*, and this time `interrupt("date")` returns the answer. Keep that in mind.
 
 For one agent with local tools, you're done. But our booker's tools aren't local.
 
