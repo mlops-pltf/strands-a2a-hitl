@@ -314,7 +314,7 @@ while open_questions := questions(response):
     response = send(answer_message(q, input(f"{q.asked_by[0]} asks: {q.text} ")))
 ```
 
-A paused task accepts only answers, so give the user a **Skip** button: `answer_message(q, skip=True)` answers `{"declined": true}`, and `ask_user` tells the model to carry on without the information.
+A paused task accepts only answers, so give the user a **Skip** button: `answer_message(q, skip=True)` answers `{"declined": true}`. The library's `ask_user` turns that into a note telling the model to carry on without the information; with your own, check for it with `is_declined(answer)` from `strands_a2a_hitl.contract`.
 
 ---
 
