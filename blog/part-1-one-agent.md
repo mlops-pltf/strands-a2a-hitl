@@ -194,7 +194,7 @@ args = {k: v for k, v in tool_use["input"].items() if k != "answer"}
 
 The first line goes in `__init__`, on a copy of `inner.tool_spec` that the wrapper's `tool_spec` returns. The second replaces `args = tool_use["input"]` in `stream()`. Now only the user answers.
 
-**The wrapper, put together.** With all three fixes, here is the whole class. It runs as is with Strands 1.x:
+**The wrapper, put together.** With all three fixes, here is the whole class. It runs as is with the Strands versions below:
 
 ```python
 import copy
