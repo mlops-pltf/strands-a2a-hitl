@@ -162,7 +162,7 @@ Strands derives an interrupt's id from the tool-use id and the interrupt's *name
 
 ![Reusing the interrupt name returns the previous answer](diagrams/p1-05-trap2.png)
 
-**The fix:** give each round its own name. The `if` from step 2, now a `while`:
+**The fix:** give each round its own name, in the `while` loop:
 
 ```python
 while request := input_request(result):
