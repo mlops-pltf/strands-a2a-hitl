@@ -1,5 +1,5 @@
 flowchart TB
-    subgraph bad["✗ sync tool: one event loop, blocked"]
+    subgraph bad["✗ a blocking wait: one event loop, blocked"]
         direction LR
         P1["planner"] -- "1. ask_agent" --> M1["MCP server<br/>loop blocked in ask_agent"]
         M1 -- "2. A2A message" --> B1["booker"]

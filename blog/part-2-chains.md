@@ -54,9 +54,11 @@ The question has climbed a hop. No model was involved: the booker's model called
 
 First real run: the planner calls `ask_agent`, and everything stops. No error. No timeout for five minutes.
 
-The booker was trying to call `ask_user`, **on the same MCP server**. That server was busy: `ask_agent` was a plain `def`, and a sync tool runs on the server's event loop, so the whole server sat blocked waiting for the booker's reply. The booker waited for the server. The server waited for the booker.
+The booker was trying to call `ask_user`, **on the same MCP server**. That server was busy: `ask_agent` waited for the booker's reply on the server's event loop, so the whole server sat blocked. The booker waited for the server. The server waited for the booker.
 
-![A sync tool blocks the loop the booker needs; a worker thread frees it](diagrams/p2-06-trap1.png)
+Any wait that blocks the loop does this: a plain `def` tool on mcp 1.x, which runs on the loop, or an `async def` tool that makes a blocking call, on any version. (mcp 2.x runs a plain `def` tool in a worker thread, but an `async def` tool with a blocking call still freezes it.)
+
+![A blocking wait freezes the loop the booker needs; a worker thread frees it](diagrams/p2-06-trap1.png)
 
 **The fix:** make the tool async, and wait in a worker thread, so the server keeps serving. Step 1's code moves into a plain function, `consult`, and the tool runs it in the thread:
 
