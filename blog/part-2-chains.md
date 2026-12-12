@@ -38,7 +38,7 @@ if reply["status"]["state"] == "input-required":
                           "task_id": reply["id"], "interrupt_id": interrupt_id_in(waiting)})
 ```
 
-(`question_in` and `interrupt_id_in` pick those fields out of the status message's data part, the same one part 1's client helper `questions()` reads.)
+(`input_required` is part 1's helper, with one more field in the request: `resume`. The library's version takes it as `resume=`. `question_in` and `interrupt_id_in` pick those fields out of the status message's data part, the same one part 1's client helper `questions()` reads.)
 
 ---
 

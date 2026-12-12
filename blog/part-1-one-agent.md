@@ -56,14 +56,17 @@ Ours sit on an MCP server, where one policy decides which agent may call what. A
 So let the result *say* it needs input:
 
 ```python
+def input_required(question, options=None):
+    return {"type": "strands-a2a-hitl.input/v1", "status": "input_required",
+            "question": question, "options": options or []}
+
 def ask_user(question: str, options: list[str] | None = None, answer=None) -> dict:
     if answer is None:
-        return {"type": "strands-a2a-hitl.input/v1", "status": "input_required",
-                "question": question, "options": options or []}
+        return input_required(question, options)
     return {"type": "strands-a2a-hitl.input/v1", "status": "answered", "answer": answer}
 ```
 
-Plain JSON, so any MCP server in any language can return it. Call this shape an **input request**; `input_required(question, options)` is a one-line helper that builds it.
+Plain JSON, so any MCP server in any language can return it. Call this shape an **input request**, and `input_required()` the helper that builds one. In [the library](https://github.com/mlops-pltf/strands-a2a-hitl) it's `strands_a2a_hitl.contract.input_required`.
 
 Now the agent has to turn that result into a pause. A Strands tool is an object with an async `stream()` method that yields events, the last one being the result. So we write a tool that wraps another tool, and in its `stream()`:
 
@@ -238,7 +241,7 @@ PausableA2AServer(agent_factory=make_agent, enable_a2a_compliant_streaming=True)
 
 And the UI uses `questions` and `answer_message` from `strands_a2a_hitl.client`. Install with `pip install "strands-a2a-hitl[strands,mcp]"`. It works with any Strands agent and adds no agent class. Each of the four traps is handled, and has a test.
 
-Any tool can ask the same way, not only `ask_user`: return `input_required(...)`, and act once called again with `answer`. A "confirm before deleting" tool takes a few lines. Just remember trap 1: **a tool that asks is called twice, so no side effects before it has the answer.**
+Any tool can ask the same way, not only `ask_user`: return `input_required(...)` (from `strands_a2a_hitl.contract`), and act once called again with `answer`. A "confirm before deleting" tool takes a few lines. Just remember trap 1: **a tool that asks is called twice, so no side effects before it has the answer.**
 
 ---
 
