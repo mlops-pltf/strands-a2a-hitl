@@ -149,6 +149,19 @@ reason = {
 
 In the wrapper's loop, build this just before `interrupt()`, and pass `reason=reason` instead of `reason=request["question"]`. `agent` is the running agent, from `invocation_state`.
 
+And `consult` must pass the peer's `asked_by` on, or the booker's name is lost at the first hop. Its `input-required` branch becomes:
+
+```python
+if reply["status"]["state"] == "input-required":
+    waiting = reply["status"]["message"]
+    reason = reason_in(waiting)                   # the peer's interrupt reason
+    return input_required(reason["question"], reason["options"], asked_by=reason["asked_by"],
+                          resume={"context_id": reply["contextId"], "task_id": reply["id"],
+                                  "interrupt_id": interrupt_id_in(waiting)})
+```
+
+`reason_in` picks the interrupt's `reason` out of the status message's data part, like `question_in`. `input_required` puts `asked_by` in the request, next to `resume`; the library's version takes both.
+
 ![asked_by grows by one name at every hop](diagrams/p2-05-path.png)
 
 The asking agent is always first. The last one is the agent talking to the user, so the question text leaves it out: `booker asks: Which date?` with one hop, `booker (via planner) asks: Which date?` with two.
