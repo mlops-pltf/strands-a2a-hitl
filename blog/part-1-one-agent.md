@@ -78,7 +78,7 @@ if request := input_request(result):              # is the result an input reque
 yield ToolResultEvent(result)
 ```
 
-`ToolResultEvent` is the Strands event that carries a tool's result. `input_request()` looks for our JSON in the tool result (MCP tools return it as structured content or as text). Here is the whole round trip:
+`ToolResultEvent` is the Strands event that carries a tool's result. `input_request()` looks for our JSON in the tool result (MCP tools return it as structured content or as text); the library has it next to `input_required`, in `strands_a2a_hitl.contract`. Here is the whole round trip:
 
 ![The wrapper turns an input request into a pause, and the answer into a second call](diagrams/p1-03-wrapper.png)
 
@@ -137,7 +137,7 @@ Sooner or later a model "helps" by calling `ask_user(question="Which date?", ans
 
 ![The wrapper removes answer, so the user is asked](diagrams/p1-06-trap3.png)
 
-**The fix:** `answer` is a field only the wrapper may set. Remove it from the schema the wrapper shows the model, and from whatever the model sends:
+**The fix:** `answer` is a field only the wrapper may set. Remove it from the schema the wrapper shows the model (`spec`, the wrapped tool's spec), and from whatever the model sends (`tool_use`, the model's call):
 
 ```python
 spec["inputSchema"]["json"]["properties"].pop("answer", None)
@@ -176,6 +176,8 @@ class PausableA2AExecutor(StrandsA2AExecutor):
 ```
 
 While we're in there, the same class overrides `_handle_interrupt_result` so a pause reads well: a text part like `booker asks: Which date?`, next to the data part with the interrupts that a client answers.
+
+For that, the wrapper needs to say more than the question. In the library, the interrupt's `reason` is a dict: the question, its options, and `asked_by`, the name of the agent asking (`["booker"]`). Part 2 shows why that's a list.
 
 `A2AServer` creates its executor itself, with no way to pass another one. So **`PausableA2AServer`** is an `A2AServer` that swaps in this one. Same arguments, one changed class name.
 

@@ -117,7 +117,7 @@ The resume handle decides *which task the answer goes to*. And anything that can
 
 ![An unsigned handle sends answers anywhere; a signed one is checked first](diagrams/p2-07-trap2.png)
 
-**The fix:** `ask_agent` signs the handles it issues, and gives them an expiry:
+**The fix:** `ask_agent` signs the handles it issues with a `secret` only the MCP server knows, and gives them an expiry:
 
 ```python
 handle["exp"] = int(time.time()) + 3600
@@ -133,7 +133,7 @@ On resume, it recomputes the signature and checks it, checks the expiry, and che
 
 Nothing above is specific to two agents. Put a supervisor above the planner, and the planner's task in `input-required` is, to the supervisor's `ask_agent`, just another paused peer. Every hop does the same thing, so it works at any depth.
 
-The user should know who's asking, though. So each wrapper adds its agent's name to the question's path as it passes, in a field called `asked_by`:
+The user should know who's asking, though. Part 1's interrupt `reason` already carries `asked_by`, with the asking agent's name. Each wrapper the question passes adds its own agent's name to it:
 
 ```python
 reason = {
