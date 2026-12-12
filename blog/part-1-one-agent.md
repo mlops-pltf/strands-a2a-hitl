@@ -1,6 +1,6 @@
-# Your MCP Tool Needs to Ask the User Something
+# Human-in-the-Loop for Strands Agents: Pausing on an MCP Tool
 
-### Human-in-the-loop for Strands agents over A2A, part 1: one agent, and the four traps between "pause" and "carry on"
+### One agent asks its user over A2A, and four traps between "pause" and "carry on"
 
 You've built an agent. It books meeting rooms. It's a Strands agent served over A2A, and its tools live on an MCP server.
 

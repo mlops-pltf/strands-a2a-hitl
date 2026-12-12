@@ -1,6 +1,6 @@
-# The Question Climbs, the Answer Comes Down
+# Human-in-the-Loop Across a Chain of A2A Agents
 
-### Human-in-the-loop for Strands agents over A2A, part 2: chains of agents, where any agent at any depth can ask the user
+### Any agent at any depth can ask the user: the question climbs, the answer comes down
 
 In [part 1](PART-1-URL), a booker agent learned to ask its user a question. Its tools live on an MCP server; when one returns an **input request** (`{"status": "input_required", "question": ...}`), a wrapper around the tool, **`PausableTool`**, pauses the agent. The agent's A2A task becomes `input-required`, the user answers, and the wrapper calls the tool again with `answer`. On the way we saved results across resumes, named each round's interrupt, hid `answer` from the model, and replaced the task's text each turn.
 
