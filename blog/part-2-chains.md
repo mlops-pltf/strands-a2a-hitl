@@ -1,6 +1,6 @@
 # The Question Climbs, the Answer Comes Down
 
-## Human-in-the-loop for Strands agents over A2A, part 2: chains of agents, where any agent at any depth can ask the user
+### Human-in-the-loop for Strands agents over A2A, part 2: chains of agents, where any agent at any depth can ask the user
 
 In [part 1](PART-1-URL), a booker agent learned to ask its user a question. Its tools live on an MCP server; when one returns an **input request** (`{"status": "input_required", "question": ...}`), a wrapper around the tool, **`PausableTool`**, pauses the agent. The agent's A2A task becomes `input-required`, the user answers, and the wrapper calls the tool again with `answer`. On the way we saved results across resumes, named each round's interrupt, hid `answer` from the model, and replaced the task's text each turn.
 
@@ -9,6 +9,8 @@ That works when the user talks to the booker. But in a real system the user talk
 ![The booker's question has to reach a user it doesn't talk to](diagrams/p2-01-setup.png)
 
 Now the booker asks "Which date?", and the user is two hops away. Let's get the question up, and the answer back down, without either agent's model getting involved.
+
+---
 
 ## Step 1: What `ask_agent` gets back
 
@@ -38,6 +40,8 @@ if reply["status"]["state"] == "input-required":
 
 (`question_in` and `interrupt_id_in` pick those fields out of the status message's data part, the same one part 1's client helper `questions()` reads.)
 
+---
+
 ## Step 2: The question climbs
 
 Look at what the planner's wrapper receives: a tool result that is an input request. It doesn't know the question came from another agent. It does exactly what it did in part 1: pauses the planner, whose own task becomes `input-required`.
@@ -45,6 +49,27 @@ Look at what the planner's wrapper receives: a tool result that is an input requ
 ![Each wrapper pauses its own agent with the same question](diagrams/p2-03-up.png)
 
 The question has climbed a hop. No model was involved: the booker's model called `ask_user` and is waiting; the planner's model called `ask_agent` and is waiting. Neither sees what happens next.
+
+### ⚠️ Trap 1: The MCP server freezes
+
+First real run: the planner calls `ask_agent`, and everything stops. No error. No timeout for five minutes.
+
+The booker was trying to call `ask_user`, **on the same MCP server**. That server was busy: `ask_agent` was a plain `def`, and a sync tool runs on the server's event loop, so the whole server sat blocked waiting for the booker's reply. The booker waited for the server. The server waited for the booker.
+
+![A sync tool blocks the loop the booker needs; a worker thread frees it](diagrams/p2-06-trap1.png)
+
+**The fix:** make the tool async, and wait in a worker thread, so the server keeps serving:
+
+```python
+@server.tool()
+async def ask_agent(agent: str, question: str, resume=None, answer=None) -> dict:
+    """Ask another agent. resume, answer: leave empty."""
+    return await asyncio.to_thread(consult, agent, question, resume, answer)
+```
+
+Here `consult` is the step 1 code; in step 3 it learns to deliver answers too. "Leave empty" in the docstring is for agents without the wrapper; with it, the model never sees those fields.
+
+---
 
 ## Step 3: The answer comes down
 
@@ -74,6 +99,24 @@ When the booker finishes, its task completes, and `ask_agent` returns `{"agent":
 
 If the booker asks a second question (the room size), the same thing happens again: `ask_agent` returns another input request, and the planner's wrapper starts its next round, `input:1`.
 
+### ⚠️ Trap 2: Who wrote this resume?
+
+The resume handle decides *which task the answer goes to*. And anything that can call `ask_agent` can hand it one: an agent without the wrapper, a model that guesses the field, another user's conversation with a task id it shouldn't have.
+
+![An unsigned handle sends answers anywhere; a signed one is checked first](diagrams/p2-07-trap2.png)
+
+**The fix:** `ask_agent` signs the handles it issues, and gives them an expiry:
+
+```python
+handle["exp"] = int(time.time()) + 3600
+body = json.dumps(handle, sort_keys=True).encode()
+handle["sig"] = hmac.new(secret, body, hashlib.sha256).hexdigest()
+```
+
+On resume, it recomputes the signature and checks it, checks the expiry, and checks the handle is for the agent being called, before anything is sent. Accept a list of secrets (the first signs, all verify), and you can rotate without breaking questions that are still open.
+
+---
+
 ## Step 4: Any depth, and who's asking
 
 Nothing above is specific to two agents. Put a supervisor above the planner, and the planner's task in `input-required` is, to the supervisor's `ask_agent`, just another paused peer. Every hop does the same thing, so it works at any depth.
@@ -92,42 +135,7 @@ reason = {
 
 The asking agent is always first. The last one is the agent talking to the user, so the question text leaves it out: `booker asks: Which date?` with one hop, `booker (via planner) asks: Which date?` with two.
 
-That's the mechanism. Now the two traps that only show up in a chain.
-
-## Trap 5: The MCP server freezes
-
-First real run: the planner calls `ask_agent`, and everything stops. No error. No timeout for five minutes.
-
-The booker was trying to call `ask_user`, **on the same MCP server**. That server was busy: `ask_agent` was a plain `def`, and a sync tool runs on the server's event loop, so the whole server sat blocked waiting for the booker's reply. The booker waited for the server. The server waited for the booker.
-
-![A sync tool blocks the loop the booker needs; a worker thread frees it](diagrams/p2-06-trap5.png)
-
-Make the tool async, and wait in a worker thread, so the server keeps serving:
-
-```python
-@server.tool()
-async def ask_agent(agent: str, question: str, resume=None, answer=None) -> dict:
-    """Ask another agent. resume, answer: leave empty."""
-    return await asyncio.to_thread(consult, agent, question, resume, answer)
-```
-
-Here `consult` is steps 1 and 3 together: a new conversation without `resume`, the answer to a waiting task with it. "Leave empty" in the docstring is for agents without the wrapper; with it, the model never sees those fields.
-
-## Trap 6: Who wrote this resume?
-
-The resume handle decides *which task the answer goes to*. And anything that can call `ask_agent` can hand it one: an agent without the wrapper, a model that guesses the field, another user's conversation with a task id it shouldn't have.
-
-![An unsigned handle sends answers anywhere; a signed one is checked first](diagrams/p2-07-trap6.png)
-
-So `ask_agent` signs the handles it issues, and gives them an expiry:
-
-```python
-handle["exp"] = int(time.time()) + 3600
-body = json.dumps(handle, sort_keys=True).encode()
-handle["sig"] = hmac.new(secret, body, hashlib.sha256).hexdigest()
-```
-
-On resume, it recomputes the signature and checks it, checks the expiry, and checks the handle is for the agent being called, before anything is sent. Accept a list of secrets (the first signs, all verify), and you can rotate without breaking questions that are still open.
+---
 
 ## The edges
 
@@ -139,6 +147,8 @@ On resume, it recomputes the signature and checks it, checks the expiry, and che
 
 **Context that should follow the question.** Some things belong to the whole conversation, like a hop counter to stop agents consulting each other forever. Put them in the A2A message's metadata, and keep them in the handle, so a resume sends the same metadata without the caller remembering it.
 
+---
+
 ## Where does the paused agent live?
 
 In memory. A paused Strands agent is a Python object waiting in a process. **The answer has to reach that process.**
@@ -148,6 +158,8 @@ In memory. A paused Strands agent is a Python object waiting in a process. **The
 - On **Amazon Bedrock AgentCore Runtime**, each session runs in its own microVM, and calls with the same `runtimeSessionId` reach it. So `ask_agent` picks a session id for each new conversation, keeps it in the handle, and sends every resume with it.
 - On **ECS or Kubernetes** with several replicas of an agent, route by A2A `contextId` (sticky sessions), or store agent state outside the process (a Strands session manager and a persistent A2A task store).
 - The **MCP server** keeps nothing between a consult and its resume: the signed handle carries it all. Run as many replicas as you like, with the same secret.
+
+---
 
 ## All of it, packaged
 
