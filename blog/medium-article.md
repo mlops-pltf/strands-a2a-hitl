@@ -10,7 +10,7 @@ The booker has a problem. Which day? How big a room? The user knows. The booker 
 
 So it does what agents do when they can't ask: it guesses. *"Booked a medium room for tomorrow."*
 
-Let's fix that, one step at a time. Each step works. Most of them then break in a way you'll want to have seen coming. At the end, every piece we build has a name in a small library, so you can use it instead of rebuilding it.
+Let's fix that, one step at a time. Each step works. Most of them then break in a way you'll want to have seen coming. At the end, every piece we build has a name in a small library, [strands-a2a-hitl](https://github.com/mlops-pltf/strands-a2a-hitl), so you can use it instead of rebuilding it.
 
 ## Step 1: One agent, one question
 
@@ -65,7 +65,7 @@ yield ToolResultEvent(result)
 
 `ToolResultEvent` is the Strands event that carries a tool's result. `input_request()` looks for our JSON in the tool result (MCP tools return it as structured content or as text). Wrap each of the agent's tools this way, and any of them can pause it. The MCP server asks, the agent pauses, the user answers.
 
-In the library, this wrapper is **`PausableTool`**, and **`pausable([...])`** wraps a whole list of tools, including an `MCPClient` and every tool it loads. Try it.
+In [the library](https://github.com/mlops-pltf/strands-a2a-hitl), this wrapper is **`PausableTool`**, and **`pausable([...])`** wraps a whole list of tools, including an `MCPClient` and every tool it loads. Try it.
 
 ## Trap 1: The tool runs again
 
@@ -142,7 +142,7 @@ The answer comes down the same path. The planner's wrapper calls `ask_agent` aga
 
 Every hop does the same thing, so it works at any depth. Each wrapper also adds its agent's name to the question's path, `asked_by: ["booker", "planner"]`, so the UI can say who is asking.
 
-In the library, this consult-and-resume logic is **`PeerConsultant`**: its `consult(agent, question, resume=..., answer=...)` is the body of your `ask_agent` tool.
+In [the library](https://github.com/mlops-pltf/strands-a2a-hitl), this consult-and-resume logic is **`PeerConsultant`**: its `consult(agent, question, resume=..., answer=...)` is the body of your `ask_agent` tool.
 
 ## Trap 4: The MCP server freezes
 
@@ -231,7 +231,7 @@ A paused task accepts only answers, so give the user a **Skip** button: `answer_
 
 ## All of it, packaged
 
-Everything above is in a small library, **strands-a2a-hitl**, under the names we met on the way. Here is the booker and planner setup with it.
+Everything above is in a small library, **[strands-a2a-hitl](https://github.com/mlops-pltf/strands-a2a-hitl)**, under the names we met on the way. Here is the booker and planner setup with it.
 
 The MCP server, with `ask_user` and an `ask_agent` built on `PeerConsultant`:
 
