@@ -121,9 +121,10 @@ The resume handle decides *which task the answer goes to*. And anything that can
 
 ![An unsigned handle sends answers anywhere; a signed one is checked first](diagrams/p2-07-trap2.png)
 
-**The fix:** `ask_agent` signs the handles it issues with a `secret` only the MCP server knows, and gives them an expiry:
+**The fix:** `ask_agent` records which agent each handle is for, gives it an expiry, and signs it with a `secret` only the MCP server knows. In `consult`, on the resume handle (`handle`) just before returning the input request:
 
 ```python
+handle["agent"] = agent                           # the agent that asked
 handle["exp"] = int(time.time()) + 3600
 body = json.dumps(handle, sort_keys=True).encode()
 handle["sig"] = hmac.new(secret, body, hashlib.sha256).hexdigest()
