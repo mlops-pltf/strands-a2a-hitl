@@ -167,6 +167,68 @@ if reply["status"]["state"] == "input-required":
 
 The asking agent is always first. The last one is the agent talking to the user, so the question text leaves it out: `booker asks: Which date?` with one hop, `booker (via planner) asks: Which date?` with two.
 
+**`consult`, put together.** Here it is whole, with its helpers: the A2A call, the handle signing from trap 2 and its checks on resume. Behind trap 1's async `ask_agent`, it carries a booker's two questions through a planner to the user and back:
+
+```python
+import hashlib, hmac, json, time, urllib.request, uuid
+
+from strands_a2a_hitl.contract import input_required
+
+PEERS = {"booker": "http://booker:9000/"}         # agent name -> A2A URL
+SECRET = b"change-me"                             # from your secret store; the same on every replica
+
+
+def send_message(agent, text=None, parts=None, context_id=None, task_id=None):
+    message = {"kind": "message", "role": "user", "messageId": str(uuid.uuid4()),
+               "parts": parts or [{"kind": "text", "text": text}]}
+    if context_id:                                # answering a task that waits
+        message |= {"contextId": context_id, "taskId": task_id}
+    body = {"jsonrpc": "2.0", "id": str(uuid.uuid4()), "method": "message/send", "params": {"message": message}}
+    request = urllib.request.Request(PEERS[agent], json.dumps(body).encode(), {"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=300) as response:
+        reply = json.load(response)
+    if "error" in reply:
+        raise RuntimeError(f"{agent} returned an error: {reply['error']}")
+    return reply["result"]                        # the A2A task
+
+
+def text_in(task):
+    return "".join(p.get("text", "") for a in task.get("artifacts", []) for p in a["parts"] if p["kind"] == "text")
+
+
+def first_interrupt(message):                     # the first open question in a status message
+    return next(i for p in message["parts"] if p["kind"] == "data" for i in p["data"].get("interrupts", []))
+
+
+def sign(handle):
+    return hmac.new(SECRET, json.dumps(handle, sort_keys=True).encode(), hashlib.sha256).hexdigest()
+
+
+def consult(agent, question, resume=None, answer=None):
+    if resume is not None:                        # step 3: deliver the answer, after trap 2's checks
+        handle = {k: v for k, v in resume.items() if k != "sig"}
+        if not hmac.compare_digest(sign(handle), str(resume.get("sig"))) or handle["agent"] != agent:
+            raise ValueError("This answer's resume handle was not issued here; ask the question again.")
+        if handle["exp"] < time.time():
+            raise ValueError(f"The question from {agent} expired; ask the user to start again.")
+        part = {"kind": "data", "data": {"interruptResponse": {
+            "interruptId": handle["interrupt_id"], "response": answer}}}
+        reply = send_message(agent, parts=[part], context_id=handle["context_id"], task_id=handle["task_id"])
+    else:
+        reply = send_message(agent, question)
+
+    if reply["status"]["state"] == "input-required":   # step 1: a paused peer is an input request
+        waiting = first_interrupt(reply["status"]["message"])
+        reason = waiting["reason"]
+        handle = {"agent": agent, "context_id": reply["contextId"], "task_id": reply["id"],
+                  "interrupt_id": waiting["interruptId"], "exp": int(time.time()) + 3600}
+        return input_required(reason["question"], reason.get("options"), asked_by=reason.get("asked_by"),
+                              resume={**handle, "sig": sign(handle)})
+    return {"agent": agent, "answer": text_in(reply)}
+```
+
+`first_interrupt` is where the earlier `question_in`, `reason_in` and `interrupt_id_in` come from: its `reason` holds the question, and it has the `interruptId`. An error raised here reaches the planner's model as a failed tool call, so write it for the model to pass on. Left out, and in the library: several secrets for rotation, failed peer tasks, metadata, and sessions on AgentCore.
+
 ---
 
 ## The edges
