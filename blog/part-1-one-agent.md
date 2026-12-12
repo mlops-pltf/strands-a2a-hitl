@@ -359,3 +359,9 @@ Any tool can ask the same way, not only `ask_user`: return `input_required(...)`
 Here's the catch. In a real system, the user rarely talks to the booker. They talk to a **planner**, which consults the booker, maybe through a supervisor. The booker's question has to climb through agents that know nothing about it, and the answer has to find its way back down to the one task that's waiting.
 
 That's [part 2](PART-2-URL): the question climbs, the answer comes down, and two more traps.
+
+---
+
+## A note on how this was built
+
+I worked through this with Claude. It helped me learn the parts of Strands and A2A I hadn't touched before (how interrupts resume, what the executor does with artifacts), drafted much of the code, and kept asking "what happens if…?". I chose the design, ran it against real agents, and kept only what the tests proved. The traps in this post are the ones we actually hit.
