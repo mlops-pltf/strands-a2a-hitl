@@ -14,6 +14,7 @@ Scenarios for a real model (`run.py` without `--scripted`). Each run: date, mode
 | 8 | Follow-up in the same conversation | after a booking: "and one in South too" | context kept; a new chain of questions works |
 | 9 | Tampered handle | (scripted, in tests) | covered by tests/test_mcp.py |
 | 10 | A peer restarted while it waits | kill booker during a question, restart, answer | a clear error to the user, not a hang |
+| 11 | An answer that doesn't fit | answer "purple" to the size question | asked again or told what's missing; nothing booked without the user's choice |
 
 ## Runs
 
@@ -66,7 +67,7 @@ say what is missing; never choose for the user." Live check still to do.
 room instead?"). Fine for the agent the user talks to (the next message answers it, in the same conversation);
 for a consulted agent it would end the consult instead of pausing it. Worth a line in the docs.
 
-**Next paid session:** re-run 3 (F1) and 4 with a wrong answer (F7), then 10. Also still to run: 5 and 6 (seen in passing: no made-up answers when answers fit, no pre-question text in final
+**Next paid session:** `scenarios.py 3 11` (F1, F7), then 10. Also still to run: 5 and 6 (seen in passing: no made-up answers when answers fit, no pre-question text in final
 replies), 10 (restart a peer during a question).
 
 ## Environment notes
@@ -77,4 +78,4 @@ replies), 10 (restart a peer during a question).
 - Pod: `--name hitl`, A40 Secure Cloud ($0.59/h). `runpod-llm stop --name hitl` after each session.
 - A second copy runs alongside with `EXAMPLE_PORT_BASE=9200` (logs in logs-9200/).
 - `python examples/chain/scenarios.py 1 3 4` plays scenarios without typing (scripted answers to each question,
-  asked_by and seconds per step printed). Scenarios in it: 1, 3, 4, 7, 8.
+  asked_by and seconds per step printed). Scenarios in it: 1, 3, 4, 7, 8, 11.
