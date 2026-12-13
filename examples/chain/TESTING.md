@@ -25,6 +25,8 @@ Scenarios for a real model (`run.py` without `--scripted`). Each run: date, mode
 | 2026-12-13 | same | 3 (skip) | finding F1 | skip reached state_checker; then booker, then planner asked the same question again |
 | 2026-12-13 | same | 4 | pass, finding F7 | date then building from state_checker in a row, both landed; the driver then answered "North" to the size question 3 times (driver bug, fixed) and booker booked Small on its own |
 | 2026-12-13 | same | 7 | pass | everything given: no questions, booked, 61 s |
+| 2026-12-13 | Qwen3-32B-AWQ, thinking off | 4 | pass | date, building (2 hops), size in a row; booked what was answered; 8 / 2 / 5 / 8 s per step |
+| 2026-12-13 | same | 8 | pass | follow-up in the same conversation understood; no small room in South, planner offered medium in plain text |
 
 ## Findings
 
@@ -39,13 +41,12 @@ Nothing hangs, and planner ends politely. Fix options:
 
 **F2. Slow: 20-70 s per step with Qwen3 thinking on.** Each user turn is 6+ model calls in sequence, and each
 call thinks first. `config.py` now turns thinking off (`chat_template_kwargs.enable_thinking=false`;
-`EXAMPLE_THINKING=1` keeps it); to compare on the next run.
+`EXAMPLE_THINKING=1` keeps it). **Resolved:** with thinking off, steps take 2-14 s instead of 20-70 s.
 
 **F3. Prompt: booker asked the building itself** instead of leaving it to state_checker, so the 2-hop path
 wasn't exercised. Fixed in agents/booker.py ("never ask the user for the date or building yourself").
 
-**F4. Cosmetic: planner's final reply starts with blank lines** (Qwen3 leftovers). Strip in chat.py, or check
-with thinking off.
+**F4. Cosmetic: planner's final reply starts with blank lines** (Qwen3 leftovers). **Resolved** by thinking off.
 
 **F5. Log noise:** every model call logs `reasoningContent is not supported in multi-turn conversations with the
 Chat Completions API` (Strands OpenAIModel dropping Qwen3's reasoning from history). Harmless.
@@ -56,6 +57,13 @@ message/stream would show text as it comes.
 **F7. After answers that don't fit, the model decides for the user (scenario 4).** booker asked the size three
 times, got "North" each time (a driver bug), then booked "Small" itself. Prompt fix: if the answer doesn't fit,
 say so and stop, don't pick. Possibly also a line in ASK_USER_DESCRIPTION ("never choose for the user").
+
+**F8. Note: an agent may ask in its reply instead of with ask_user** (scenario 8: "Would you like the medium
+room instead?"). Fine for the agent the user talks to (the next message answers it, in the same conversation);
+for a consulted agent it would end the consult instead of pausing it. Worth a line in the docs.
+
+**Still to run:** 5 and 6 (seen in passing: no made-up answers when answers fit, no pre-question text in final
+replies), 10 (restart a peer during a question).
 
 ## Environment notes
 
