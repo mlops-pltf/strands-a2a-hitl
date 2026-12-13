@@ -28,8 +28,11 @@ SCENARIOS = {
 
 
 def pick(question, answers):
+    """The first answer whose key is in the question and that fits its options (a listed option, a number, /skip)."""
+    options = [o.lower() for o in question.options]
     for key, value in answers.items():
-        if key in question.text.lower() or any(key in o.lower() for o in question.options):
+        fits = not options or value == SKIP or value.isdigit() or value.lower() in options
+        if key in question.text.lower() and fits:
             return value
     return answers.get("default", SKIP)
 

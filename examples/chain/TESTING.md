@@ -23,7 +23,8 @@ Scenarios for a real model (`run.py` without `--scripted`). Each run: date, mode
 | 2026-12-13 | Qwen3-32B-AWQ, vLLM, A40, thinking on | 1 (old booker prompt) | pass, but no 2-hop | booker asked the building itself; prompt fixed (state_checker asks) |
 | 2026-12-13 | same | 1 | pass | 2-hop question (state_checker > booker > planner), size with options, booked; 71 s / 66 s / 22 s per step |
 | 2026-12-13 | same | 3 (skip) | finding F1 | skip reached state_checker; then booker, then planner asked the same question again |
-| 2026-12-13 | same | 4 | pass so far | date then building from state_checker, two questions in a row, both answers landed |
+| 2026-12-13 | same | 4 | pass, finding F7 | date then building from state_checker in a row, both landed; the driver then answered "North" to the size question 3 times (driver bug, fixed) and booker booked Small on its own |
+| 2026-12-13 | same | 7 | pass | everything given: no questions, booked, 61 s |
 
 ## Findings
 
@@ -51,6 +52,10 @@ Chat Completions API` (Strands OpenAIModel dropping Qwen3's reasoning from histo
 
 **F6. The chat waits for whole turns** (message/send). The agents serve A2A streaming already; a chat on
 message/stream would show text as it comes.
+
+**F7. After answers that don't fit, the model decides for the user (scenario 4).** booker asked the size three
+times, got "North" each time (a driver bug), then booked "Small" itself. Prompt fix: if the answer doesn't fit,
+say so and stop, don't pick. Possibly also a line in ASK_USER_DESCRIPTION ("never choose for the user").
 
 ## Environment notes
 
