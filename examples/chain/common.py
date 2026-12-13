@@ -1,0 +1,36 @@
+"""Shared settings for the chain example: ports, the model, and .env loading."""
+import os
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+HOST = "127.0.0.1"
+PORTS = {"tools": 9100, "planner": 9101, "booker": 9102, "state_checker": 9103}
+TOOLS_URL = f"http://{HOST}:{PORTS['tools']}/mcp"
+PEERS = {name: f"http://{HOST}:{port}/" for name, port in PORTS.items() if name != "tools"}
+
+
+def load_env(path: Path = HERE / ".env") -> None:
+    """KEY=VALUE lines from .env (e.g. runpod-llm's output) into os.environ; variables already set win."""
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            key, value = line.split("=", 1)
+            os.environ.setdefault(key.strip(), value.strip().strip("'\""))
+
+
+def make_model(agent_name: str):
+    """The pod's OpenAI-compatible model, or a scripted one with EXAMPLE_MODEL=scripted (no pod needed)."""
+    if os.environ.get("EXAMPLE_MODEL") == "scripted":
+        from scripted import scripted_model
+
+        return scripted_model(agent_name)
+    from strands.models.openai import OpenAIModel
+
+    load_env()
+    return OpenAIModel(
+        client_args={"base_url": os.environ["OPENAI_BASE_URL"], "api_key": os.environ["OPENAI_API_KEY"]},
+        model_id=os.environ["OPENAI_MODEL"],
+        params={"temperature": float(os.environ.get("EXAMPLE_TEMPERATURE", "0.2")), "max_tokens": 2048},
+    )
