@@ -98,4 +98,6 @@ On the A2A side, a paused task's status message carries the question as text and
 - **Only the last turn's answer.** A task that pauses runs in several turns; its text artifact is replaced each
   turn, so the finished task doesn't repeat what the model wrote before it asked ("Let me check...").
 - **Skip.** A paused task accepts only answers. A UI offers **Skip**, which answers with a decline; `ask_user`
-  returns `declined` and the agent carries on without the information.
+  returns `declined` and the agent carries on without the information. The agents above learn it too: each
+  `PeerConsultant` that passed the question on lists it as `declined` in the peer's answer, so none of them asks
+  the user again.

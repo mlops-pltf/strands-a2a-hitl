@@ -72,6 +72,11 @@ Details:
   others again after the answer.
 - **Metadata.** `metadata` goes into the A2A message and is kept in the handle, so a resume sends the same metadata
   (e.g. a hop-limit context) without the caller keeping it.
+- **Skipped questions.** When the user skipped a question on the way, the answer lists it, so the agent that
+  consulted doesn't ask the user the same thing again:
+  `{"agent": "state_checker", "answer": "...", "declined": ["Which building?"], "note": "The user chose not to
+  answer these questions. Do not ask them again; ..."}`. Every `PeerConsultant` on the path delivers the skip, so
+  each agent up the chain learns it. The handle carries the list, signed with the rest.
 - **More in the answer.** Override `answer_result()` to add more from the peer's A2A result (e.g. metrics). Answers
   are text only for now.
 

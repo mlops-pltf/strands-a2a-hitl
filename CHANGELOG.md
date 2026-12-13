@@ -19,3 +19,5 @@ versions follow [Semantic Versioning](https://semver.org/) (0.x: minor versions 
 - `agent`: `PausableTool`, `PausableToolProvider`, `PausableMCPClient`, `pausable()`, `PausableA2AExecutor`,
   `PausableA2AServer` (`executor_class` to serve with a subclass of the executor).
 - `agentcore`: `AgentCoreTransport` (one `runtimeSessionId` per consult).
+- `PeerConsultant` lists the questions the user skipped (`declined`, with a note) in the peer's answer, so the
+  agents above don't ask the user again (found in live testing: each agent up the chain re-asked).

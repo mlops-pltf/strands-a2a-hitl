@@ -19,6 +19,7 @@ from .contract import answered, declined, input_required, is_declined
 
 SECRET_ENV = "STRANDS_A2A_HITL_SECRET"  # comma-separated; the first signs, all verify
 HANDLE_VERSION = 1
+DECLINED_NOTE = "The user chose not to answer these questions. Do not ask them again; carry on without the answers."
 
 ASK_USER_DESCRIPTION = """Ask the user a question and wait for the answer.
 
@@ -104,6 +105,9 @@ class PeerConsultant:
     consult() returns the peer's answer, or, while the peer waits for the user, an input request with a signed
     `resume` handle. Called again with that handle and the user's answer, it sends the answer to the same session,
     context and task, and returns the peer's next reply.
+
+    Questions the user skipped on the way are listed in the answer ("declined", with a note), so the agent that
+    consulted doesn't ask the user the same thing again.
     """
 
     def __init__(self, transport: Transport, *, secret: bytes | str | Sequence[bytes | str] | None = None,
@@ -146,6 +150,9 @@ class PeerConsultant:
         handle = self._verify(peer, resume)
         if answer is None:
             raise ValueError("resume needs the user's answer")
+        declined = list(handle.get("declined") or [])
+        if is_declined(answer) and handle.get("question"):
+            declined.append(handle["question"])
         part = {"kind": "data", "data": {"interruptResponse": {"interruptId": handle["interrupt_id"],
                                                                "response": answer}}}
         request = _a2a_request([part], handle["metadata"], handle["context_id"], handle["task_id"])
@@ -154,13 +161,16 @@ class PeerConsultant:
         except PeerError as exc:
             raise QuestionExpired(f"The question from {peer} could not be answered any more ({exc}). "
                                   "Ask the user to start again.") from exc
-        return self._result(peer, reply, handle["session_id"], handle["metadata"])
+        return self._result(peer, reply, handle["session_id"], handle["metadata"], declined)
 
-    def _result(self, peer: str, reply: dict, session_id: str, metadata: dict | None) -> dict:
+    def _result(self, peer: str, reply: dict, session_id: str, metadata: dict | None,
+                declined: list[str] | None = None) -> dict:
         if "waiting" not in reply:
-            return self.answer_result(peer, reply["text"], reply["result"])
+            result = self.answer_result(peer, reply["text"], reply["result"])
+            return {**result, "declined": declined, "note": DECLINED_NOTE} if declined else result
         handle = {"v": HANDLE_VERSION, "peer": peer, "session_id": session_id, "context_id": reply["context_id"],
                   "task_id": reply["task_id"], "interrupt_id": reply["waiting"], "metadata": metadata,
+                  "question": reply["question"], "declined": declined or [],
                   "exp": int(time.time()) + self.handle_ttl_s}
         return input_required(reply["question"], reply["options"], asked_by=reply["asked_by"] or [peer],
                               resume={**handle, "sig": self._sign(handle, self._secrets[0])}, agent=peer)

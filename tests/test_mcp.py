@@ -6,6 +6,7 @@ import pytest
 from strands_a2a_hitl.contract import DECLINED, INPUT_TYPE
 from strands_a2a_hitl.mcp import (
     ASK_USER_DESCRIPTION,
+    DECLINED_NOTE,
     HttpTransport,
     PeerConsultant,
     PeerError,
@@ -73,7 +74,7 @@ def test_questions_pass_through_and_answers_reach_the_same_task():
     second = consultant.consult_sync("booker", "Book a room", resume=first["resume"], answer="Friday")
     assert second["question"] == "Which size?"
     done = consultant.consult_sync("booker", "Book a room", resume=second["resume"], answer=DECLINED)
-    assert done == {"agent": "booker", "answer": "Booked."}
+    assert done == {"agent": "booker", "answer": "Booked.", "declined": ["Which size?"], "note": DECLINED_NOTE}
 
     (_, ask, session), (_, resumed, session2), (_, resumed2, session3) = peer.requests
     assert ask["params"]["message"]["parts"] == [{"kind": "text", "text": "Book a room"}]
@@ -83,6 +84,18 @@ def test_questions_pass_through_and_answers_reach_the_same_task():
     assert message["parts"] == [{"kind": "data", "data": {"interruptResponse": {"interruptId": "i1",
                                                                                 "response": "Friday"}}}]
     assert resumed2["params"]["message"]["parts"][0]["data"]["interruptResponse"]["response"] == DECLINED
+
+
+def test_declined_questions_are_reported_with_the_answer():
+    consultant = PeerConsultant(Peer(asks=("Which building?", "Which date?", "Which size?")), secret="s1")
+    building = _question(consultant)
+    date = consultant.consult_sync("booker", "x", resume=building["resume"], answer=DECLINED)
+    size = consultant.consult_sync("booker", "x", resume=date["resume"], answer="Friday")
+    assert size["resume"]["declined"] == ["Which building?"]  # carried, signed, in the handle
+    done = consultant.consult_sync("booker", "x", resume=size["resume"], answer=DECLINED)
+    assert done["declined"] == ["Which building?", "Which size?"] and done["answer"] == "Booked."
+    answered = PeerConsultant(Peer(asks=("Which date?",)), secret="s1")
+    assert "declined" not in answered.consult_sync("booker", "x", resume=_question(answered)["resume"], answer="Fri")
 
 
 def _question(consultant):
