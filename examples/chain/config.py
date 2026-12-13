@@ -4,7 +4,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
-PORTS = {"mcp_server": 9100, "planner": 9101, "booker": 9102, "state_checker": 9103}
+_BASE = int(os.environ.get("EXAMPLE_PORT_BASE", "9100"))  # another base runs a second copy alongside
+PORTS = {"mcp_server": _BASE, "planner": _BASE + 1, "booker": _BASE + 2, "state_checker": _BASE + 3}
 MCP_URL = f"http://{HOST}:{PORTS['mcp_server']}/mcp"
 AGENT_URLS = {name: f"http://{HOST}:{port}/" for name, port in PORTS.items() if name != "mcp_server"}
 
@@ -32,5 +33,8 @@ def make_model(agent_name: str):
     return OpenAIModel(
         client_args={"base_url": os.environ["OPENAI_BASE_URL"], "api_key": os.environ["OPENAI_API_KEY"]},
         model_id=os.environ["OPENAI_MODEL"],
-        params={"temperature": float(os.environ.get("EXAMPLE_TEMPERATURE", "0.2")), "max_tokens": 2048},
+        params={"temperature": float(os.environ.get("EXAMPLE_TEMPERATURE", "0.2")), "max_tokens": 2048,
+                # Qwen3 on vLLM thinks before every reply by default: several seconds per call, for simple choices.
+                **({} if os.environ.get("EXAMPLE_THINKING") else
+                   {"extra_body": {"chat_template_kwargs": {"enable_thinking": False}}})},
     )

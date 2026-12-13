@@ -3,7 +3,7 @@
     python examples/chain/run.py              # the pod's model, from examples/chain/.env
     python examples/chain/run.py --scripted   # scripted models, no pod
 
-Each server's output goes to examples/chain/logs/<name>.log.
+Each server's output goes to examples/chain/logs/<name>.log (logs-<port base>/ with EXAMPLE_PORT_BASE).
 """
 import os
 import secrets
@@ -30,12 +30,13 @@ def main() -> None:
     env = {**os.environ, "STRANDS_A2A_HITL_SECRET": os.environ.get("STRANDS_A2A_HITL_SECRET") or secrets.token_hex(32)}
     if "--scripted" in sys.argv:
         env["EXAMPLE_MODEL"] = "scripted"
-    (HERE / "logs").mkdir(exist_ok=True)
+    logs = HERE / ("logs" if PORTS["mcp_server"] == 9100 else f"logs-{PORTS['mcp_server']}")
+    logs.mkdir(exist_ok=True)
     processes = []
     try:
         for name in PORTS:
             module = name if name == "mcp_server" else f"agents.{name}"
-            log = open(HERE / "logs" / f"{name}.log", "w")  # noqa: SIM115 (closed with the process)
+            log = open(logs / f"{name}.log", "w")  # noqa: SIM115 (closed with the process)
             processes.append(subprocess.Popen([sys.executable, "-m", module], cwd=HERE, env=env, stdout=log,
                                               stderr=subprocess.STDOUT))
         for port in PORTS.values():
