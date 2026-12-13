@@ -20,7 +20,8 @@ add_ask_user(server)
 
 Without `answer`, `ask_user` returns an input request; once called with the user's answer it returns `answered`,
 or `declined` if the user skipped. The default description tells models to ask only when they can't go on without
-the information, one thing at a time, and to carry on if the user declines. Pass `description=` to change it.
+the information, one thing at a time, to carry on if the user declines, and never to choose for the user when an
+answer doesn't fit. Pass `description=` to change it.
 
 Every agent that can reach the tool can reach the user. If your MCP gateway has per-tool policies, give `ask_user`
 one, like any other tool.

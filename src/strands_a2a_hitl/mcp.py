@@ -24,7 +24,8 @@ DECLINED_NOTE = "The user chose not to answer these questions. Do not ask them a
 ASK_USER_DESCRIPTION = """Ask the user a question and wait for the answer.
 
 Use it only when you cannot go on without information that only the user has. Ask one thing at a time.
-The user may decline to answer; then carry on without the information.
+The user may decline to answer; then carry on without the information. If an answer doesn't fit the question,
+ask again or say what is missing; never choose for the user.
 
 Args:
     question: The question, complete and self-contained, e.g. "Which date should the room be booked for?".

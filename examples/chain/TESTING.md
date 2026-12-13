@@ -39,6 +39,9 @@ Nothing hangs, and planner ends politely. Fix options:
   in the ask_agent/ask_user descriptions: don't ask the user again for what they declined.
 - prompts only: "if a consulted agent could not get something from the user, don't ask for it again".
 
+**Fixed in the library (3a5d9c3):** PeerConsultant returns `declined` + `note` with the answer; every consultant on
+the path records the skip. Live re-run of scenario 3 still to do.
+
 **F2. Slow: 20-70 s per step with Qwen3 thinking on.** Each user turn is 6+ model calls in sequence, and each
 call thinks first. `config.py` now turns thinking off (`chat_template_kwargs.enable_thinking=false`;
 `EXAMPLE_THINKING=1` keeps it). **Resolved:** with thinking off, steps take 2-14 s instead of 20-70 s.
@@ -56,13 +59,14 @@ message/stream would show text as it comes.
 
 **F7. After answers that don't fit, the model decides for the user (scenario 4).** booker asked the size three
 times, got "North" each time (a driver bug), then booked "Small" itself. Prompt fix: if the answer doesn't fit,
-say so and stop, don't pick. Possibly also a line in ASK_USER_DESCRIPTION ("never choose for the user").
+say so and stop, don't pick. **Fixed in the library:** ASK_USER_DESCRIPTION now says "If an answer doesn't fit the question, ask again or
+say what is missing; never choose for the user." Live check still to do.
 
 **F8. Note: an agent may ask in its reply instead of with ask_user** (scenario 8: "Would you like the medium
 room instead?"). Fine for the agent the user talks to (the next message answers it, in the same conversation);
 for a consulted agent it would end the consult instead of pausing it. Worth a line in the docs.
 
-**Still to run:** 5 and 6 (seen in passing: no made-up answers when answers fit, no pre-question text in final
+**Next paid session:** re-run 3 (F1) and 4 with a wrong answer (F7), then 10. Also still to run: 5 and 6 (seen in passing: no made-up answers when answers fit, no pre-question text in final
 replies), 10 (restart a peer during a question).
 
 ## Environment notes
