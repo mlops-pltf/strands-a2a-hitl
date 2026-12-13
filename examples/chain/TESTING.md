@@ -76,6 +76,8 @@ replies), 10 (restart a peer during a question).
   Intel Mac it isn't installable as a uv tool (cryptography>=50 has arm64-only wheels); use
   `/Users/potter/Documents/MLArena/runpod-llm/.venv/bin/runpod-llm`.
 - Pod: `--name hitl`, A40 Secure Cloud ($0.59/h). `runpod-llm stop --name hitl` after each session.
+- A stopped pod restarts only on its own host; when that host's GPU is taken, `start` fails ("not enough free GPUs
+  on the host machine"). Then `down` and `up` again, writing `.env` with `>` (not `>>`: the first value wins).
 - A second copy runs alongside with `EXAMPLE_PORT_BASE=9200` (logs in logs-9200/).
 - `python examples/chain/scenarios.py 1 3 4` plays scenarios without typing (scripted answers to each question,
   asked_by and seconds per step printed). Scenarios in it: 1, 3, 4, 7, 8, 11.
