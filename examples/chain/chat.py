@@ -8,11 +8,11 @@ import json
 import urllib.request
 import uuid
 
-from common import PEERS
+from config import AGENT_URLS
 
 from strands_a2a_hitl.client import answer_message, questions
 
-PLANNER_URL = PEERS["planner"]
+PLANNER_URL = AGENT_URLS["planner"]
 
 
 def send(message: dict) -> dict:

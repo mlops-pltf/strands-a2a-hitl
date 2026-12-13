@@ -12,7 +12,7 @@ import subprocess
 import sys
 import time
 
-from common import HERE, HOST, PORTS
+from config import HERE, HOST, PORTS
 
 
 def wait_for(port: int, seconds: float = 60) -> None:
@@ -34,13 +34,13 @@ def main() -> None:
     processes = []
     try:
         for name in PORTS:
-            script = ["tools.py"] if name == "tools" else ["agents.py", name]
+            module = name if name == "mcp_server" else f"agents.{name}"
             log = open(HERE / "logs" / f"{name}.log", "w")  # noqa: SIM115 (closed with the process)
-            processes.append(subprocess.Popen([sys.executable, *script], cwd=HERE, env=env, stdout=log,
+            processes.append(subprocess.Popen([sys.executable, "-m", module], cwd=HERE, env=env, stdout=log,
                                               stderr=subprocess.STDOUT))
         for port in PORTS.values():
             wait_for(port)
-        print("tools, planner, booker and state_checker are up" + (" (scripted models)" if "--scripted" in sys.argv
+        print("mcp_server, planner, booker and state_checker are up" + (" (scripted models)" if "--scripted" in sys.argv
                                                                    else ""))
         sys.path.insert(0, str(HERE))
         import chat

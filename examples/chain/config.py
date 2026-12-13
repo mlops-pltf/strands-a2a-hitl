@@ -1,12 +1,12 @@
-"""Shared settings for the chain example: ports, the model, and .env loading."""
+"""Shared settings for the chain example: where each server listens, and which model the agents use."""
 import os
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
-PORTS = {"tools": 9100, "planner": 9101, "booker": 9102, "state_checker": 9103}
-TOOLS_URL = f"http://{HOST}:{PORTS['tools']}/mcp"
-PEERS = {name: f"http://{HOST}:{port}/" for name, port in PORTS.items() if name != "tools"}
+PORTS = {"mcp_server": 9100, "planner": 9101, "booker": 9102, "state_checker": 9103}
+MCP_URL = f"http://{HOST}:{PORTS['mcp_server']}/mcp"
+AGENT_URLS = {name: f"http://{HOST}:{port}/" for name, port in PORTS.items() if name != "mcp_server"}
 
 
 def load_env(path: Path = HERE / ".env") -> None:
