@@ -21,3 +21,6 @@ versions follow [Semantic Versioning](https://semver.org/) (0.x: minor versions 
 - `agentcore`: `AgentCoreTransport` (one `runtimeSessionId` per consult).
 - `PeerConsultant` lists the questions the user skipped (`declined`, with a note) in the peer's answer, so the
   agents above don't ask the user again (found in live testing: each agent up the chain re-asked).
+- `ask_user` adds a `note` when the answer isn't one of the `options`, and its description and the skip notes say
+  never to choose for the user (found in live testing: the model booked a size after a skip or an answer that
+  didn't fit).

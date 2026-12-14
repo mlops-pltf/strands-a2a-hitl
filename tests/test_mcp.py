@@ -21,6 +21,9 @@ def test_ask_user():
     assert ask_user("Which date?", ["Fri"]) == {"type": INPUT_TYPE, "status": "input_required",
                                                 "question": "Which date?", "options": ["Fri"]}
     assert ask_user("q", answer="Fri")["answer"] == "Fri"
+    assert "note" not in ask_user("Which size?", ["small", "large"], answer="Large ")
+    off = ask_user("Which size?", ["small", "large"], answer="purple")
+    assert "not one of the options (small, large)" in off["note"]
     assert ask_user("q", answer=DECLINED)["status"] == "declined"
 
 

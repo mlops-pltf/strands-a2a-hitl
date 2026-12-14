@@ -19,9 +19,10 @@ add_ask_user(server)
 ```
 
 Without `answer`, `ask_user` returns an input request; once called with the user's answer it returns `answered`,
-or `declined` if the user skipped. The default description tells models to ask only when they can't go on without
-the information, one thing at a time, to carry on if the user declines, and never to choose for the user when an
-answer doesn't fit. Pass `description=` to change it.
+or `declined` if the user skipped. When the question had `options` and the answer isn't one of them, `answered`
+comes with a `note` telling the model to ask again rather than pick one. The default description tells models to
+ask only when they can't go on without the information, one thing at a time, and never to choose for the user,
+whether the user declines or gives an answer that doesn't fit. Pass `description=` to change it.
 
 Every agent that can reach the tool can reach the user. If your MCP gateway has per-tool policies, give `ask_user`
 one, like any other tool.
@@ -76,7 +77,7 @@ Details:
 - **Skipped questions.** When the user skipped a question on the way, the answer lists it, so the agent that
   consulted doesn't ask the user the same thing again:
   `{"agent": "state_checker", "answer": "...", "declined": ["Which building?"], "note": "The user chose not to
-  answer these questions. Do not ask them again; ..."}`. Every `PeerConsultant` on the path delivers the skip, so
+  answer these questions. Do not ask them again, and don't guess or choose the answers; ..."}`. Every `PeerConsultant` on the path delivers the skip, so
   each agent up the chain learns it. The handle carries the list, signed with the rest.
 - **More in the answer.** Override `answer_result()` to add more from the peer's A2A result (e.g. metrics). Answers
   are text only for now.

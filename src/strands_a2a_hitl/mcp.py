@@ -19,13 +19,14 @@ from .contract import answered, declined, input_required, is_declined
 
 SECRET_ENV = "STRANDS_A2A_HITL_SECRET"  # comma-separated; the first signs, all verify
 HANDLE_VERSION = 1
-DECLINED_NOTE = "The user chose not to answer these questions. Do not ask them again; carry on without the answers."
+DECLINED_NOTE = ("The user chose not to answer these questions. Do not ask them again, and don't guess or choose the "
+                 "answers; carry on without them, or say what is missing.")
 
 ASK_USER_DESCRIPTION = """Ask the user a question and wait for the answer.
 
 Use it only when you cannot go on without information that only the user has. Ask one thing at a time.
-The user may decline to answer; then carry on without the information. If an answer doesn't fit the question,
-ask again or say what is missing; never choose for the user.
+The user may decline to answer; then carry on without the information, or say what is missing. Never choose
+for the user: not when they decline, and not when an answer doesn't fit (then ask again).
 
 Args:
     question: The question, complete and self-contained, e.g. "Which date should the room be booked for?".
@@ -39,10 +40,18 @@ Args:
 # ---------------------------------------------------------------------------
 
 def ask_user(question: str, options: list[str] | None = None, answer: Any = None) -> dict:
-    """The ask_user tool: an input request until called with the user's answer, then answered or declined."""
+    """The ask_user tool: an input request until called with the user's answer, then answered or declined.
+
+    An answer that isn't one of the options comes back with a note, so the model asks again instead of choosing."""
     if answer is None:
         return input_required(question, options)
-    return declined() if is_declined(answer) else answered(answer)
+    if is_declined(answer):
+        return declined()
+    result = answered(answer)
+    if options and str(answer).strip().lower() not in {str(o).strip().lower() for o in options}:
+        result["note"] = (f"This answer is not one of the options ({', '.join(map(str, options))}). Unless it clearly "
+                          "means one of them, ask again or say what is missing; never choose for the user.")
+    return result
 
 
 def add_ask_user(server: Any, *, name: str = "ask_user", description: str | None = None) -> None:

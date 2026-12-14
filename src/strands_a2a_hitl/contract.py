@@ -32,7 +32,8 @@ def answered(answer: Any) -> dict:
     return {"type": INPUT_TYPE, "status": "answered", "answer": answer}
 
 
-def declined(note: str = "The user chose not to answer. Carry on without this information.") -> dict:
+def declined(note: str = "The user chose not to answer. Carry on without this information; don't guess it or "
+                         "choose for the user. If you can't finish without it, say what is missing.") -> dict:
     """The user skipped the question."""
     return {"type": INPUT_TYPE, "status": "declined", "note": note}
 
