@@ -157,4 +157,14 @@ Wrap it like any other tool: `Agent(tools=pausable([book_room]))`.
 !!! warning "Called twice"
     A tool that asks is called again with the answer. It must not have side effects before it has the answer.
 
+## A complete example
+
+[examples/chain](https://github.com/mlops-pltf/strands-a2a-hitl/tree/main/examples/chain) puts all of this
+together: planner > booker > state_checker, one MCP server, and a terminal chat that shows each question with
+`asked_by`. Run it with scripted models (`python examples/chain/run.py --scripted`, no model needed) or with any
+OpenAI-compatible endpoint in `examples/chain/.env`. [runpod-llm](https://runpod-llm.readthedocs.io/) is one way to
+get one: it starts a private vLLM server on a RunPod GPU and prints the settings
+(`runpod-llm up > examples/chain/.env`). `examples/chain/scenarios.py` plays the test scenarios (skips, answers that
+don't fit, questions two hops down) without typing.
+
 Next: [How it works](how-it-works.md).

@@ -112,6 +112,15 @@ def book_room(date: str = "", answer: str | None = None) -> dict:
 
 Such a tool is called twice, so it must not have side effects before it has the answer.
 
+## Example: three agents in a chain
+
+[examples/chain](examples/chain) runs planner > booker > state_checker with one MCP server, and a terminal chat
+that shows each question with the chain of agents that asked it. `python examples/chain/run.py --scripted` checks
+the wiring without a model; with a real one, put any OpenAI-compatible endpoint in `examples/chain/.env`. One way
+to get one is [runpod-llm](https://runpod-llm.readthedocs.io/), which starts a private vLLM server on a RunPod GPU
+(`runpod-llm up > examples/chain/.env`). [TESTING.md](examples/chain/TESTING.md) lists the scenarios and what live
+runs with Qwen3-32B found.
+
 ## How it works
 
 | Piece | Module | Role |
