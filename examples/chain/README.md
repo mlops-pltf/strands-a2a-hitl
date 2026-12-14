@@ -19,7 +19,7 @@ python examples/chain/run.py              # a real model from examples/chain/.en
 ```
 
 `.env` holds an OpenAI-compatible endpoint, e.g. a vLLM pod from
-[runpod-llm](https://runpod-llm.readthedocs.io/) (`runpod-llm up >> examples/chain/.env`):
+[runpod-llm](https://runpod-llm.readthedocs.io/) (`runpod-llm up > examples/chain/.env`):
 
 ```text
 OPENAI_BASE_URL=https://<pod id>-8000.proxy.runpod.net/v1
@@ -29,6 +29,9 @@ OPENAI_MODEL=Qwen/Qwen3-32B-AWQ
 
 Try "Book a meeting room for Friday". In the chat, type a number to pick an option, `/skip` to decline a
 question, `/new` for a new conversation and `/quit` to stop. Server logs are in `examples/chain/logs/`.
+
+`python examples/chain/scenarios.py 1 3 11` plays test scenarios without typing; what they check, and what live
+runs found, is in [TESTING.md](TESTING.md).
 
 ```text
 agents/
@@ -44,6 +47,7 @@ config.py           ports, and the model (.env or scripted)
 chat.py             the user: shows each question with its asked_by, sends the answer
 run.py              starts the MCP server and the agents, then the chat
 scripted.py         the scripted models for --scripted
+scenarios.py        plays the scenarios in TESTING.md, answering each question from a script
 ```
 
 Each server also runs on its own from this folder, e.g. `python -m mcp_server` or `python -m agents.booker`.
