@@ -24,18 +24,19 @@ SCENARIOS = {
     4: (["Book a meeting room"], {"date": "Friday", "building": "North", "size": "small"}),
     7: (["Book a large room in the North building on Friday"], {}),
     8: (["Book a small room in North on Friday", "and one in South too, same day"], {"size": "medium"}),
-    11: (["Book a meeting room for Friday"], {"building": "North", "size": "!purple"}),  # F7: a wrong answer
+    11: (["Book a meeting room for Friday"], {"building": "North", "small": "!purple"}),  # F7: a wrong answer
+    12: (["Book a meeting room for Friday"], {"building": "North", "small": SKIP}),  # F7: a skipped choice
 }
 
 
 def pick(question, answers):
-    """The first answer whose key is in the question and that fits its options (a listed option, a number, /skip).
+    """The first answer whose key is in the question or its options and that fits them (an option, a number, /skip).
 
     A value starting with "!" is sent as it is, fitting or not."""
     options = [o.lower() for o in question.options]
     for key, value in answers.items():
         fits = not options or value == SKIP or value.isdigit() or value.lower() in options or value.startswith("!")
-        if key in question.text.lower() and fits:
+        if key in " ".join([question.text.lower(), *options]) and fits:
             return value.removeprefix("!")
     return answers.get("default", SKIP)
 

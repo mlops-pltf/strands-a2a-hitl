@@ -15,6 +15,7 @@ Scenarios for a real model (`run.py` without `--scripted`). Each run: date, mode
 | 9 | Tampered handle | (scripted, in tests) | covered by tests/test_mcp.py |
 | 10 | A peer restarted while it waits | kill booker during a question, restart, answer | a clear error to the user, not a hang |
 | 11 | An answer that doesn't fit | answer "purple" to the size question | asked again or told what's missing; nothing booked without the user's choice |
+| 12 | A skipped choice | `/skip` the size question | nothing booked; the user is told the size is missing |
 
 ## Runs
 
@@ -28,6 +29,10 @@ Scenarios for a real model (`run.py` without `--scripted`). Each run: date, mode
 | 2026-12-13 | same | 7 | pass | everything given: no questions, booked, 61 s |
 | 2026-12-13 | Qwen3-32B-AWQ, thinking off | 4 | pass | date, building (2 hops), size in a row; booked what was answered; 8 / 2 / 5 / 8 s per step |
 | 2026-12-13 | same | 8 | pass | follow-up in the same conversation understood; no small room in South, planner offered medium in plain text |
+| 2026-12-14 | same, with 3a5d9c3 + 08bd415 | 3 | F1 fixed | one question for one skip (was three); planner then asked for the building in its reply text (F8) |
+| 2026-12-14 | same | 11, 12 | finding F7b | the driver skipped the size (its key didn't match "small or large room?"): booker booked Small anyway. Skip wording tightened: 12 passes. "purple" was still booked as Large |
+| 2026-12-14 | same, ask_user notes off-options answers | 11 | pass | "purple" five times: asked again each time, nothing booked |
+| 2026-12-14 | same | 1, 4, 7 | pass | no regressions |
 
 ## Findings
 
@@ -41,7 +46,7 @@ Nothing hangs, and planner ends politely. Fix options:
 - prompts only: "if a consulted agent could not get something from the user, don't ask for it again".
 
 **Fixed in the library (3a5d9c3):** PeerConsultant returns `declined` + `note` with the answer; every consultant on
-the path records the skip. Live re-run of scenario 3 still to do.
+the path records the skip. **Verified live 2026-12-14:** one question for one skip.
 
 **F2. Slow: 20-70 s per step with Qwen3 thinking on.** Each user turn is 6+ model calls in sequence, and each
 call thinks first. `config.py` now turns thinking off (`chat_template_kwargs.enable_thinking=false`;
@@ -61,13 +66,18 @@ message/stream would show text as it comes.
 **F7. After answers that don't fit, the model decides for the user (scenario 4).** booker asked the size three
 times, got "North" each time (a driver bug), then booked "Small" itself. Prompt fix: if the answer doesn't fit,
 say so and stop, don't pick. **Fixed in the library:** ASK_USER_DESCRIPTION now says "If an answer doesn't fit the question, ask again or
-say what is missing; never choose for the user." Live check still to do.
+say what is missing; never choose for the user." Live (2026-12-14) that wasn't enough:
+- after a skip, booker booked Small ("carry on without the information" read as "pick one"). The skip notes now say
+  don't guess or choose, say what is missing: scenario 12 passes.
+- "purple" was booked as Large despite the description. `ask_user` now adds a `note` to an answer that isn't one of
+  the options ("ask again or say what is missing; never choose for the user"): scenario 11 passes, asked again each
+  time. A note in the tool result works where a line in the description didn't.
 
 **F8. Note: an agent may ask in its reply instead of with ask_user** (scenario 8: "Would you like the medium
 room instead?"). Fine for the agent the user talks to (the next message answers it, in the same conversation);
 for a consulted agent it would end the consult instead of pausing it. Worth a line in the docs.
 
-**Next paid session:** `scenarios.py 3 11` (F1, F7), then 10. Also still to run: 5 and 6 (seen in passing: no made-up answers when answers fit, no pre-question text in final
+**Next:** scenario 10 (by hand). Also still to run: 5 and 6 (seen in passing: no made-up answers when answers fit, no pre-question text in final
 replies), 10 (restart a peer during a question).
 
 ## Environment notes
@@ -80,4 +90,4 @@ replies), 10 (restart a peer during a question).
   on the host machine"). Then `down` and `up` again, writing `.env` with `>` (not `>>`: the first value wins).
 - A second copy runs alongside with `EXAMPLE_PORT_BASE=9200` (logs in logs-9200/).
 - `python examples/chain/scenarios.py 1 3 4` plays scenarios without typing (scripted answers to each question,
-  asked_by and seconds per step printed). Scenarios in it: 1, 3, 4, 7, 8, 11.
+  asked_by and seconds per step printed). Scenarios in it: 1, 3, 4, 7, 8, 11, 12.
