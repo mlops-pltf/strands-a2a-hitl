@@ -34,6 +34,7 @@ Scenarios for a real model (`run.py` without `--scripted`). Each run: date, mode
 | 2026-12-14 | same, ask_user notes off-options answers | 11 | pass | "purple" five times: asked again each time, nothing booked |
 | 2026-12-14 | same | 1, 4, 7 | pass | no regressions |
 | 2026-12-14 | same | 10 (by hand) | finding F9 | booker restarted during the building question; answering "North": no hang, nothing booked, but planner said "I encountered an issue" and asked for the time and size |
+| 2026-12-14 | same, ask_agent says "try again" | 10 (by hand) | pass | planner told the user the request didn't go through and to try again |
 
 ## Findings
 
@@ -82,9 +83,9 @@ for a consulted agent it would end the consult instead of pausing it. Worth a li
 `QuestionExpired("... Ask the user to start again.")`, but the MCP SDK's `MCPServer` (mcp 2.x) passes on only
 `ToolError` text, so planner got "Error executing tool ask_agent" and asked for unrelated details. Kept raising (no
 API change); ask_agent's description now says "If this tool fails, tell the user the request didn't go through and
-to try again", and the docs say so. Live re-run still to do.
+to try again", and the docs say so. **Verified live:** planner tells the user to try again.
 
-**Next:** scenario 10 again (F9), then 5 and 6. Also still to run: 5 and 6 (seen in passing: no made-up answers when answers fit, no pre-question text in final
+**Next:** 5 and 6 have been seen in passing on every run (no made-up answers, no pre-question text in final replies); no dedicated run. Also still to run: 5 and 6 (seen in passing: no made-up answers when answers fit, no pre-question text in final
 replies), 10 (restart a peer during a question).
 
 ## Environment notes
