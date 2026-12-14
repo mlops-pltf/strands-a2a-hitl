@@ -41,6 +41,9 @@ path = "src/strands_a2a_hitl/__init__.py"
 [tool.hatch.build.targets.wheel]
 packages = ["src/strands_a2a_hitl"]
 
+[tool.hatch.build.targets.sdist]
+exclude = ["blog/"]  # the Medium posts and their diagrams
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/) (0.x: minor versions 
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-14
+
 ### Added
 
 - Apache-2.0 license.
@@ -24,3 +26,6 @@ versions follow [Semantic Versioning](https://semver.org/) (0.x: minor versions 
 - `ask_user` adds a `note` when the answer isn't one of the `options`, and its description and the skip notes say
   never to choose for the user (found in live testing: the model booked a size after a skip or an answer that
   didn't fit).
+
+[Unreleased]: https://github.com/mlops-pltf/strands-a2a-hitl/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/mlops-pltf/strands-a2a-hitl/releases/tag/v0.1.0
