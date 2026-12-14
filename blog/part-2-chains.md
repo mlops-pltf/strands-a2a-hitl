@@ -2,7 +2,7 @@
 
 ### Any agent at any depth can ask the user: the question climbs, the answer comes down
 
-In [part 1](PART-1-URL), a booker agent learned to ask its user a question. Its tools live on an MCP server; when one returns an **input request** (`{"status": "input_required", "question": ...}`), a wrapper around the tool, **`PausableTool`**, pauses the agent. The agent's A2A task becomes `input-required`, the user answers, and the wrapper calls the tool again with `answer`. On the way we saved results across resumes, named each round's interrupt, hid `answer` from the model, and replaced the task's text each turn.
+In [part 1](https://medium.com/@saumalya75/human-in-the-loop-for-strands-agents-pausing-on-an-mcp-tool-10d03d25c11c), a booker agent learned to ask its user a question. Its tools live on an MCP server; when one returns an **input request** (`{"status": "input_required", "question": ...}`), a wrapper around the tool, **`PausableTool`**, pauses the agent. The agent's A2A task becomes `input-required`, the user answers, and the wrapper calls the tool again with `answer`. On the way we saved results across resumes, named each round's interrupt, hid `answer` from the model, and replaced the task's text each turn.
 
 That works when the user talks to the booker. But in a real system the user talks to a **planner**. The planner consults the booker through an MCP tool, `ask_agent`, which sends the booker an A2A message.
 

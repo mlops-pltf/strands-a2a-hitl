@@ -14,7 +14,7 @@ So it does what agents do when they can't ask: it guesses. *"Booked a medium roo
 
 Let's fix that, one step at a time. Each step works. Most of them then break in a way you'll want to have seen coming. At the end, every piece we build has a name in a small library, [strands-a2a-hitl](https://github.com/mlops-pltf/strands-a2a-hitl), so you can use it instead of rebuilding it.
 
-This is part 1: one agent asking its user. [Part 2](PART-2-URL) takes the question through a chain of agents.
+This is part 1: one agent asking its user. [Part 2](https://medium.com/@saumalya75/human-in-the-loop-across-a-chain-of-strands-a2a-agents-c5234b521fb1) takes the question through a chain of agents.
 
 ---
 
@@ -358,7 +358,7 @@ Any tool can ask the same way, not only `ask_user`: return `input_required(...)`
 
 Here's the catch. In a real system, the user rarely talks to the booker. They talk to a **planner**, which consults the booker, maybe through a supervisor. The booker's question has to climb through agents that know nothing about it, and the answer has to find its way back down to the one task that's waiting.
 
-That's [part 2](PART-2-URL): the question climbs, the answer comes down, and two more traps.
+That's [part 2](https://medium.com/@saumalya75/human-in-the-loop-across-a-chain-of-strands-a2a-agents-c5234b521fb1): the question climbs, the answer comes down, and two more traps.
 
 ---
 
