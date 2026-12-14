@@ -18,6 +18,12 @@ classifiers = [
 # contract, client and mcp need nothing; the extras add what agent and agentcore import.
 dependencies = []
 
+[project.urls]
+Documentation = "https://strands-a2a-hitl.readthedocs.io/"
+Repository = "https://github.com/mlops-pltf/strands-a2a-hitl"
+Changelog = "https://github.com/mlops-pltf/strands-a2a-hitl/blob/main/CHANGELOG.md"
+Issues = "https://github.com/mlops-pltf/strands-a2a-hitl/issues"
+
 [project.optional-dependencies]
 mcp = ["mcp>=1.23,<2.4"]
 strands = ["strands-agents[a2a]>=1.68,<2"]
