@@ -72,9 +72,9 @@ replies), 10 (restart a peer during a question).
 
 ## Environment notes
 
-- runpod-llm was fixed for RunPod REST API v2 (v1 retired 2026-11-15) in its now-git repo, commit 192883f. On this
-  Intel Mac it isn't installable as a uv tool (cryptography>=50 has arm64-only wheels); use
-  `/Users/potter/Documents/MLArena/runpod-llm/.venv/bin/runpod-llm`.
+- runpod-llm 0.3.1 on PyPI speaks RunPod REST API v2 (v1 retired 2026-11-15). On an Intel Mac, bcrypt>=5.1 and
+  cryptography>=51 have no x86_64 wheels, so pin them:
+  `uv tool install runpod-llm --with 'bcrypt<5.1' --with 'cryptography<51'`.
 - Pod: `--name hitl`, A40 Secure Cloud ($0.59/h). `runpod-llm stop --name hitl` after each session.
 - A stopped pod restarts only on its own host; when that host's GPU is taken, `start` fails ("not enough free GPUs
   on the host machine"). Then `down` and `up` again, writing `.env` with `>` (not `>>`: the first value wins).
