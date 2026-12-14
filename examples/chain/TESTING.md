@@ -33,6 +33,7 @@ Scenarios for a real model (`run.py` without `--scripted`). Each run: date, mode
 | 2026-12-14 | same | 11, 12 | finding F7b | the driver skipped the size (its key didn't match "small or large room?"): booker booked Small anyway. Skip wording tightened: 12 passes. "purple" was still booked as Large |
 | 2026-12-14 | same, ask_user notes off-options answers | 11 | pass | "purple" five times: asked again each time, nothing booked |
 | 2026-12-14 | same | 1, 4, 7 | pass | no regressions |
+| 2026-12-14 | same | 10 (by hand) | finding F9 | booker restarted during the building question; answering "North": no hang, nothing booked, but planner said "I encountered an issue" and asked for the time and size |
 
 ## Findings
 
@@ -77,7 +78,13 @@ say what is missing; never choose for the user." Live (2026-12-14) that wasn't e
 room instead?"). Fine for the agent the user talks to (the next message answers it, in the same conversation);
 for a consulted agent it would end the consult instead of pausing it. Worth a line in the docs.
 
-**Next:** scenario 10 (by hand). Also still to run: 5 and 6 (seen in passing: no made-up answers when answers fit, no pre-question text in final
+**F9. A peer restarted mid-question: the reason doesn't reach the model (scenario 10).** PeerConsultant raises
+`QuestionExpired("... Ask the user to start again.")`, but the MCP SDK's `MCPServer` (mcp 2.x) passes on only
+`ToolError` text, so planner got "Error executing tool ask_agent" and asked for unrelated details. Kept raising (no
+API change); ask_agent's description now says "If this tool fails, tell the user the request didn't go through and
+to try again", and the docs say so. Live re-run still to do.
+
+**Next:** scenario 10 again (F9), then 5 and 6. Also still to run: 5 and 6 (seen in passing: no made-up answers when answers fit, no pre-question text in final
 replies), 10 (restart a peer during a question).
 
 ## Environment notes

@@ -52,8 +52,9 @@ response is `{"declined": true}`. Send it with `message/send` or `message/stream
 - **Offer Skip.** A paused task rejects ordinary messages, so the user can't change the subject while a question is
   open. Skip answers with a decline and lets the agent carry on.
 - **Expired questions.** If a consulted agent's paused task is gone (e.g. its session ended), the consult fails with
-  `QuestionExpired`; the agent the user talks to gets that message as a tool error and can tell the user to start
-  again. If that agent's own task is gone, the A2A call itself returns an error: show it, and start a new task.
+  `QuestionExpired`. Whether the agent sees that message depends on the MCP server: the MCP SDK's `MCPServer`
+  passes on only `ToolError` text and logs the rest, so the model gets "Error executing tool ask_agent". Have
+  ask_agent's description say what to do then (e.g. "tell the user to try again"). If that agent's own task is gone, the A2A call itself returns an error: show it, and start a new task.
 
 ## Without the helper
 

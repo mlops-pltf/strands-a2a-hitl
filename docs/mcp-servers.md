@@ -103,6 +103,11 @@ All are `PeerError`s, with messages a model can pass on as they are.
 | `ResumeRejected` | a `resume` handle that wasn't issued here, was changed, is for another peer, or expired; nothing is sent |
 | `QuestionExpired` | the answer couldn't be delivered: the peer no longer has the task (e.g. its session ended) |
 
+The messages are written for models, but the MCP SDK's `MCPServer` passes on only `ToolError` text: anything else
+reaches the model as "Error executing tool ask_agent", and the message stays in the server log. So say in
+ask_agent's description what to do when it fails, e.g. "tell the user the request didn't go through and to try
+again"; without it, a model may ask the user for unrelated details instead.
+
 ## Transports
 
 ```python

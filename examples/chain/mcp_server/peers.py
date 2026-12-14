@@ -14,6 +14,8 @@ consultant = PeerConsultant(HttpTransport(AGENT_URLS, timeout_s=600),
 async def ask_agent(agent: str, question: str, resume: dict | None = None, answer: Any = None) -> dict:
     """Ask another agent a question and get its answer. The other agent may ask the user something first.
 
+    If this tool fails, tell the user the request didn't go through and to try again; don't ask for other details.
+
     Args:
         agent: The agent's name.
         question: A complete, self-contained question or request, with every detail the agent needs.

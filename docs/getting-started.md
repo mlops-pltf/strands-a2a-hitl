@@ -39,6 +39,8 @@ consultant = PeerConsultant(HttpTransport({"booker": "http://127.0.0.1:9001/"}))
 async def ask_agent(agent: str, question: str, resume: dict | None = None, answer: Any = None) -> dict:
     """Ask another agent a question and get its answer.
 
+    If this tool fails, tell the user the request didn't go through and to try again.
+
     Args:
         agent: The agent's name.
         question: A complete, self-contained question.
